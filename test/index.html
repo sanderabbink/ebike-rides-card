@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eBike Rides Card – test</title>
+<style>
+  body{margin:0;padding:16px;background:#111;color:#e1e1e1;font-family:system-ui,sans-serif;
+    --primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--card-background-color:#1c1c1c;--divider-color:rgba(225,225,225,.12)}
+</style></head><body>
+<ebike-rides-card id="c"></ebike-rides-card>
+<script src="../ebike-rides-card.js"></script>
+<script>
+// Nepdata: ritten rond Doetinchem, alleen voor deze testpagina.
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const acts = [], tracks = {};
+const nu = Date.now();
+for (let i = 0; i < 60; i++) {
+  const start = new Date(nu - i * 2.3 * 864e5 - rnd() * 6e7), id = 'rit-' + i;
+  let lat = 51.965 + (rnd() - .5) * .03, lon = 6.29 + (rnd() - .5) * .05, d = 0, hoek = rnd() * 6.28;
+  const n = 150 + Math.floor(rnd() * 400), pts = [];
+  for (let k = 0; k < n; k++) {
+    hoek += (rnd() - .5) * .5; const stap = 0.00025;
+    lat += Math.cos(hoek) * stap; lon += Math.sin(hoek) * stap * 1.6; d += 28;
+    const speed = Math.max(0, 22 + Math.sin(k / 15) * 5 + (rnd() - .5) * 6 - (k % 97 < 3 ? 18 : 0));
+    pts.push({lat, lon, distance: d, speed, power: Math.round(120 + rnd() * 80), cadence: Math.round(65 + rnd() * 20)});
+  }
+  tracks[id] = pts;
+  const dur = d / 1000 / 22 * 3600;
+  acts.push({id, title: i % 5 ? 'Doetinchem-rit' : 'Doetinchem-rondrit', startTime: start.toISOString(), endTime: new Date(+start + dur * 1000).toISOString(),
+    distance: d, durationWithoutStops: dur, speed: {average: 18 + rnd() * 8, maximum: 28 + rnd() * 6}, elevation: {gain: Math.round(rnd() * 20)},
+    consumption: {percentage: 3 + rnd() * 10, consumed_wh: 20 + rnd() * 60}});
+}
+const params = new URLSearchParams(location.search);
+const hass = {
+  states: {'sensor.test_aantal_ritten_totaal': {state: String(acts.length)}},
+  config: {latitude: 51.965, longitude: 6.29, country: 'NL'},
+  locale: {language: params.get('lang') || 'nl'}, language: params.get('lang') || 'nl',
+  callWS: async m => {
+    await new Promise(r => setTimeout(r, 150));
+    if (params.has('geenintegratie')) throw {code: 'unknown_command', message: 'Unknown command.'};
+    if (m.type === 'bosch_ebike/list_activities') return {activities: acts};
+    if (m.type === 'bosch_ebike/get_track') return {track: tracks[m.activity_id] || []};
+    throw {code: 'unknown_command'};
+  },
+};
+const c = document.getElementById('c');
+c.setConfig({entity: 'sensor.test_aantal_ritten_totaal', search_countries: 'nl,be,de', ...(params.get('height') ? {height: +params.get('height')} : {})});
+c.hass = hass;
+</script></body></html>
