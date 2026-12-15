@@ -2,7 +2,7 @@
  * eBike Rides Card – kaart, warmtekaart, rittenlijst en totalen voor de Bosch eBike-integratie
  * (https://github.com/Xunil99/ha-bosch-ebike).
  */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 
 // Gedeeld tussen alle kaarten op de pagina: opgehaalde routes en zoekresultaten.
 const GEDEELD = window.__ebikeRidesCache || (window.__ebikeRidesCache = {tracks: {}, sporen: new Map(), geo: {}});
@@ -311,7 +311,7 @@ function maakKaart(card) {
   };
 
   // Kaart: MapLibre. Eerst de donkere kaart van Home Assistant zelf (/api/map_tiles, vraagt de login van de gebruiker),
-  // anders CARTO Dark Matter (met sleutel) of OpenFreeMap.
+  // anders OpenFreeMap (donker).
   F.token = async () => { const a = F.hass && F.hass.auth; if (!a) return; try { if (a.expired) await a.refreshAccessToken(); } catch (e) {} };
   F.inlog = () => { const a = F.hass && F.hass.auth; return a && a.data && a.data.access_token ? {Authorization: 'Bearer ' + a.data.access_token} : null; };
   // Het token zelf vernieuwen, ruim (5 min) voordat het verloopt; anders stuurt een kaart die lang open staat een verlopen token mee.
@@ -337,10 +337,6 @@ function maakKaart(card) {
   F.stijl = async () => {
     if (await F.haKaart()) { F.isHa = true; return location.origin + '/static/map/dark.json'; }
     F.isHa = false;
-    if (F.sleutel) {
-      const q = '?key=' + encodeURIComponent(F.sleutel);
-      return {version: 8, sources: {c: {type: 'raster', tileSize: 256, attribution: '&copy; OpenStreetMap &copy; CARTO', tiles: ['a', 'b', 'c', 'd'].map(x => `https://${x}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png${q}`)}}, layers: [{id: 'c', type: 'raster', source: 'c'}]};
-    }
     return 'https://tiles.openfreemap.org/styles/dark';
   };
   // Viel hij terug op een andere kaart? Elke 30 s opnieuw kijken en zodra het kan overschakelen naar de HA-kaart.
@@ -695,7 +691,7 @@ class EbikeRidesCard extends HTMLElement {
     if (config.height != null && config.height !== 'auto' && !(parseInt(config.height, 10) > 0)) throw new Error('height must be a number of pixels or "auto"');
     const oud = this._config;
     this._config = {...config};
-    if (oud && this.F.hass) { this.F.sleutelZet(); this.F.hPx = 0; this.F.verf(); }
+    if (oud && this.F.hass) { this.F.hPx = 0; this.F.verf(); }
   }
 
   set hass(h) {
@@ -705,13 +701,7 @@ class EbikeRidesCard extends HTMLElement {
       const taal = ((h.locale && h.locale.language) || h.language || 'en').toLowerCase();
       F.taal = this._config.language || (taal.startsWith('nl') ? 'nl' : 'en');
       F.loc = (h.locale && h.locale.language) || h.language || 'en';
-      F.sleutelZet = () => {
-        const c = this._config, s = c.carto_api_key_entity && F.hass.states[c.carto_api_key_entity];
-        const k = String(c.carto_api_key || (s && s.state) || '').trim();
-        F.sleutel = k && !['unknown', 'unavailable'].includes(k) ? k : '';
-      };
     }
-    F.sleutelZet();
     const ent = this._config.entity, n = ent && h.states[ent] ? h.states[ent].state : '';
     if (eerste || F.n !== n) { F.n = n; setTimeout(() => F.laad(), 0); }
     if (eerste) F.verf();
@@ -750,16 +740,14 @@ class EbikeRidesCard extends HTMLElement {
 }
 
 const EDITOR_LABELS = {
-  nl: {entity: 'Sensor die bij een nieuwe rit verandert (optioneel)', height: 'Hoogte in pixels (leeg = schermvullend)', search_countries: 'Landen voor plaatszoeken, bijv. nl,be,de', carto_api_key: 'CARTO API-sleutel (optioneel)', carto_api_key_entity: 'Of: input_text met de CARTO-sleutel', language: 'Taal'},
-  en: {entity: 'Sensor that changes on a new ride (optional)', height: 'Height in pixels (empty = fill screen)', search_countries: 'Countries for place search, e.g. nl,be,de', carto_api_key: 'CARTO API key (optional)', carto_api_key_entity: 'Or: input_text holding the CARTO key', language: 'Language'},
+  nl: {entity: 'Sensor die bij een nieuwe rit verandert (optioneel)', height: 'Hoogte in pixels (leeg = schermvullend)', search_countries: 'Landen voor plaatszoeken, bijv. nl,be,de', language: 'Taal'},
+  en: {entity: 'Sensor that changes on a new ride (optional)', height: 'Height in pixels (empty = fill screen)', search_countries: 'Countries for place search, e.g. nl,be,de', language: 'Language'},
 };
 const EDITOR_SCHEMA = [
   {name: 'entity', selector: {entity: {domain: 'sensor'}}},
   {name: 'height', selector: {number: {min: 300, max: 3000, step: 10, mode: 'box', unit_of_measurement: 'px'}}},
   {name: 'search_countries', selector: {text: {}}},
   {name: 'language', selector: {select: {mode: 'dropdown', options: [{value: 'nl', label: 'Nederlands'}, {value: 'en', label: 'English'}]}}},
-  {name: 'carto_api_key', selector: {text: {}}},
-  {name: 'carto_api_key_entity', selector: {entity: {domain: 'input_text'}}},
 ];
 
 class EbikeRidesCardEditor extends HTMLElement {

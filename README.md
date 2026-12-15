@@ -2,6 +2,8 @@
 
 A Home Assistant dashboard card for your Bosch eBike rides: a map with your route coloured by speed, a heatmap of everywhere you have ridden, a searchable ride list, weekly/monthly/yearly totals and personal records.
 
+![eBike Rides Card with sample rides](docs/screenshot.jpg)
+
 > **Requires the [Bosch eBike integration (ha-bosch-ebike)](https://github.com/Xunil99/ha-bosch-ebike).** The card reads all rides and routes from that integration's websocket API (`bosch_ebike/list_activities` and `bosch_ebike/get_track`). Without it the card has nothing to show.
 
 ## Features
@@ -48,14 +50,12 @@ entity: sensor.performance_line_total_rides
 | `height` | fill screen | Height in pixels on wide screens. By default the card fills the rest of the screen. |
 | `search_countries` | your HA country | Comma-separated country codes for place search, e.g. `nl,be,de`. |
 | `language` | your HA language | `nl` or `en`. |
-| `carto_api_key` | – | Optional CARTO key, only used as a fallback map (see below). |
-| `carto_api_key_entity` | – | Or an `input_text` entity that holds the CARTO key. |
 
 The card spans the full width in a sections view. Use the CSS variable `--ebike-rides-scale` (e.g. through card-mod or your theme) to scale all text and spacing.
 
 ## Maps and privacy
 
-- **Map tiles**: the card first uses Home Assistant's own dark map (`/api/map_tiles`, Home Assistant 2026.12 and later). If that is not available it falls back to CARTO Dark Matter (when you set a key) or [OpenFreeMap](https://openfreemap.org), and switches back to the Home Assistant map as soon as it becomes available.
+- **Map tiles**: the card first uses Home Assistant's own dark map (`/api/map_tiles`, Home Assistant 2026.12 and later). If that is not available it falls back to [OpenFreeMap](https://openfreemap.org) (dark style, no key needed), and switches back to the Home Assistant map as soon as it becomes available.
 - **Map library**: [MapLibre GL JS](https://maplibre.org) 4.7.1 is loaded from unpkg.com.
 - **Place search** uses [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org); only the text you search for is sent.
 - Your rides and routes never leave your Home Assistant and browser.
