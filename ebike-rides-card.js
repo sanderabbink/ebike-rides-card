@@ -2,20 +2,23 @@
  * eBike Rides Card – kaart, warmtekaart, rittenlijst en totalen voor de Bosch eBike-integratie
  * (https://github.com/Xunil99/ha-bosch-ebike).
  */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 
 // Gedeeld tussen alle kaarten op de pagina: opgehaalde routes en zoekresultaten.
 const GEDEELD = window.__ebikeRidesCache || (window.__ebikeRidesCache = {tracks: {}, sporen: new Map(), geo: {}});
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // Lijsten uit de configuratie: als YAML-lijst of als tekst ("15, 22, 27").
-const lijstStr = v => (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\s]+/)).map(x => String(x).trim()).filter(Boolean);
+// Lege waarden (null, NaN) vallen weg, zodat een beschadigde lijst uit een eerdere editor geen fout geeft.
+const lijstStr = v => (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\s]+/)).filter(x => x != null && x === x).map(x => String(x).trim()).filter(Boolean);
 const lijstNum = v => lijstStr(v).map(Number);
 // Configuratiewaarden naar de interne namen.
 const MODI = {ride: 'rit', heatmap: 'warmte'};
 const PERIODES = {week: 'week', month: 'maand', year: 'jaar', records: 'records'};
 const WARMTE = {'30d': '30', year: 'jaar', all: 'alles'};
 const GRAFIEKEN = ['speed', 'power', 'cadence'];
+// Niet ingesteld = alle grafieken; [] = geen; alleen ongeldige waarden = alle.
+const geldigeGrafieken = v => { if (v == null) return GRAFIEKEN; const L = lijstStr(v).filter(k => GRAFIEKEN.includes(k)); return L.length || !lijstStr(v).length && !(Array.isArray(v) && v.length) ? L : GRAFIEKEN; };
 const KEUZES = {
   units: ['metric', 'imperial'], default_view: Object.keys(MODI), default_period: Object.keys(PERIODES),
   heatmap_period: Object.keys(WARMTE), default_chart: GRAFIEKEN, map_style: ['auto', 'openfreemap'], layout: ['auto', 'wide', 'compact'], language: ['nl', 'en'],
@@ -110,7 +113,7 @@ function maakKaart(card) {
   F.ref = () => (cfg().speed_reference != null ? +cfg().speed_reference : imp() ? 16 : 25);
   F.filters = () => (cfg().distance_filters != null ? lijstNum(cfg().distance_filters) : [10, 25, 50]);
   F.paneel = () => +cfg().panel_width || 320;
-  F.grafieken = () => (cfg().charts != null ? lijstStr(cfg().charts).filter(k => GRAFIEKEN.includes(k)) : GRAFIEKEN);
+  F.grafieken = () => geldigeGrafieken(cfg().charts);
   // Snelheidsbanden: grenzen in de gekozen eenheid, met eigen kleuren als die zijn opgegeven.
   const KLEUREN = [C.b, C.g, C.y, C.o, C.r, '#b07ad9'];
   let bandVan, bandL;
@@ -818,22 +821,22 @@ const EDITOR_TEKST = {
     entity: 'Sensor die bij een nieuwe rit verandert (optioneel)', height: 'Hoogte in pixels (leeg = schermvullend)', search_countries: 'Landen voor plaatszoeken, bijv. nl,be,de', language: 'Taal',
     g_snelheid: 'Snelheid en eenheden', units: 'Eenheden', speed_bands: 'Snelheidsgrenzen, bijv. 15, 22, 27 (leeg = standaard)', speed_colors: 'Kleuren per band, bijv. #5b8def, #7fb38f, #d8b45a, #d98e4a (leeg = standaard)', speed_reference: 'Stippellijn in de snelheidsgrafiek',
     g_openen: 'Bij openen', default_view: 'Weergave', default_period: 'Totalen', heatmap_period: 'Periode warmtekaart', default_chart: 'Grafiek',
-    g_onderdelen: 'Onderdelen', show_totals: 'Totalen en records tonen', show_search: 'Zoeken op plaats tonen', show_chart: 'Grafiek tonen', charts: 'Grafieken, bijv. speed, power, cadence (leeg = alle)', show_heatmap: 'Warmtekaart tonen', show_header: 'Blok met de rit op de kaart tonen', show_battery: 'Accu tonen', distance_filters: 'Afstandsfilters, bijv. 10, 25, 50 (leeg = geen)', default_distance_filter: 'Afstandsfilter bij openen (leeg = alle)', min_distance: 'Kortere ritten overal weglaten (afstand)',
-    g_indeling: 'Indeling en kaart', layout: 'Indeling', panel_width: 'Breedte rechterpaneel (px)', map_style: 'Kaart: auto, openfreemap of een stijl-URL',
-    o: {metric: 'Metrisch (km, km/u)', imperial: 'Imperiaal (mi, mph)', ride: 'Rit', heatmap: 'Warmtekaart', week: 'Week', month: 'Maand', year: 'Jaar', records: 'Records', '30d': '30 dagen', all: 'Alles', speed: 'Snelheid', power: 'Vermogen', cadence: 'Trapfrequentie', auto: 'Automatisch (naar breedte)', wide: 'Breed (kaart en paneel naast elkaar)', compact: 'Smal (tabbladen onder de kaart)', nl: 'Nederlands', en: 'English'},
+    g_onderdelen: 'Onderdelen', show_totals: 'Totalen en records tonen', show_search: 'Zoeken op plaats tonen', show_chart: 'Grafiek tonen', charts: 'Grafieken', show_heatmap: 'Warmtekaart tonen', show_header: 'Blok met de rit op de kaart tonen', show_battery: 'Accu tonen', distance_filters: 'Afstandsfilters, bijv. 10, 25, 50 (leeg = geen)', default_distance_filter: 'Afstandsfilter bij openen (leeg = alle)', min_distance: 'Kortere ritten overal weglaten (afstand)',
+    g_indeling: 'Indeling en kaart', layout: 'Indeling', panel_width: 'Breedte rechterpaneel (px)', map_style: 'Kaart (kies, of plak de URL van een MapLibre-stijl)',
+    o: {metric: 'Metrisch (km, km/u)', imperial: 'Imperiaal (mi, mph)', ride: 'Rit', heatmap: 'Warmtekaart', week: 'Week', month: 'Maand', year: 'Jaar', records: 'Records', '30d': '30 dagen', all: 'Alles', speed: 'Snelheid', power: 'Vermogen', cadence: 'Trapfrequentie', auto: 'Automatisch', wide: 'Breed (kaart en paneel naast elkaar)', compact: 'Smal (tabbladen onder de kaart)', openfreemap: 'OpenFreeMap', nl: 'Nederlands', en: 'English'},
   },
   en: {
     entity: 'Sensor that changes on a new ride (optional)', height: 'Height in pixels (empty = fill screen)', search_countries: 'Countries for place search, e.g. nl,be,de', language: 'Language',
     g_snelheid: 'Speed and units', units: 'Units', speed_bands: 'Speed band limits, e.g. 15, 22, 27 (empty = default)', speed_colors: 'Colour per band, e.g. #5b8def, #7fb38f, #d8b45a, #d98e4a (empty = default)', speed_reference: 'Dashed line in the speed chart',
     g_openen: 'On open', default_view: 'View', default_period: 'Totals', heatmap_period: 'Heatmap period', default_chart: 'Chart',
-    g_onderdelen: 'Sections', show_totals: 'Show totals and records', show_search: 'Show place search', show_chart: 'Show chart', charts: 'Charts, e.g. speed, power, cadence (empty = all)', show_heatmap: 'Show heatmap', show_header: 'Show ride box on the map', show_battery: 'Show battery', distance_filters: 'Distance filters, e.g. 10, 25, 50 (empty = none)', default_distance_filter: 'Distance filter on open (empty = all)', min_distance: 'Leave out shorter rides everywhere (distance)',
-    g_indeling: 'Layout and map', layout: 'Layout', panel_width: 'Side panel width (px)', map_style: 'Map: auto, openfreemap or a style URL',
-    o: {metric: 'Metric (km, km/h)', imperial: 'Imperial (mi, mph)', ride: 'Ride', heatmap: 'Heatmap', week: 'Week', month: 'Month', year: 'Year', records: 'Records', '30d': '30 days', all: 'All', speed: 'Speed', power: 'Power', cadence: 'Cadence', auto: 'Automatic (by width)', wide: 'Wide (map and panel side by side)', compact: 'Compact (tabs under the map)', nl: 'Nederlands', en: 'English'},
+    g_onderdelen: 'Sections', show_totals: 'Show totals and records', show_search: 'Show place search', show_chart: 'Show chart', charts: 'Charts', show_heatmap: 'Show heatmap', show_header: 'Show ride box on the map', show_battery: 'Show battery', distance_filters: 'Distance filters, e.g. 10, 25, 50 (empty = none)', default_distance_filter: 'Distance filter on open (empty = all)', min_distance: 'Leave out shorter rides everywhere (distance)',
+    g_indeling: 'Layout and map', layout: 'Layout', panel_width: 'Side panel width (px)', map_style: 'Map (pick one, or paste the URL of a MapLibre style)',
+    o: {metric: 'Metric (km, km/h)', imperial: 'Imperial (mi, mph)', ride: 'Ride', heatmap: 'Heatmap', week: 'Week', month: 'Month', year: 'Year', records: 'Records', '30d': '30 days', all: 'All', speed: 'Speed', power: 'Power', cadence: 'Cadence', auto: 'Automatic', wide: 'Wide (map and panel side by side)', compact: 'Compact (tabs under the map)', openfreemap: 'OpenFreeMap', nl: 'Nederlands', en: 'English'},
   },
 };
 // Wat de editor toont als een optie niet is ingesteld; gelijk aan het gedrag van de card.
-const EDITOR_STANDAARD = {units: 'metric', default_view: 'ride', default_period: 'month', heatmap_period: '30d', default_chart: 'speed', layout: 'auto', show_totals: true, show_search: true, show_chart: true, show_heatmap: true, show_header: true, show_battery: true, distance_filters: '10, 25, 50', charts: 'speed, power, cadence', map_style: 'auto'};
-const EDITOR_LIJSTEN = ['speed_bands', 'speed_colors', 'distance_filters', 'charts'];
+const EDITOR_STANDAARD = {units: 'metric', default_view: 'ride', default_period: 'month', heatmap_period: '30d', default_chart: 'speed', layout: 'auto', show_totals: true, show_search: true, show_chart: true, show_heatmap: true, show_header: true, show_battery: true, distance_filters: '10, 25, 50', map_style: 'auto'};
+const EDITOR_LIJSTEN = ['speed_bands', 'speed_colors', 'distance_filters'];
 const editorSchema = T => {
   const keuze = k => ({name: k, selector: {select: {mode: 'dropdown', options: KEUZES[k].map(v => ({value: v, label: T.o[v] || v}))}}});
   const getal = (k, max, step = 1) => ({name: k, selector: {number: {min: 0, max, step, mode: 'box'}}});
@@ -846,8 +849,8 @@ const editorSchema = T => {
     groep('g_snelheid', [keuze('units'), {name: 'speed_bands', selector: {text: {}}}, {name: 'speed_colors', selector: {text: {}}}, {name: 'speed_reference', selector: {number: {min: 1, max: 100, step: 1, mode: 'box'}}}]),
     groep('g_openen', [keuze('default_view'), keuze('default_period'), keuze('heatmap_period'), keuze('default_chart')]),
     groep('g_onderdelen', ['show_header', 'show_heatmap', 'show_totals', 'show_search', 'show_chart', 'show_battery'].map(k => ({name: k, selector: {boolean: {}}})).concat([
-      {name: 'charts', selector: {text: {}}}, {name: 'distance_filters', selector: {text: {}}}, getal('default_distance_filter', 1000), getal('min_distance', 100, 0.1)])),
-    groep('g_indeling', [keuze('layout'), {name: 'panel_width', selector: {number: {min: 200, max: 800, step: 10, mode: 'box', unit_of_measurement: 'px'}}}, {name: 'map_style', selector: {text: {}}}]),
+      {name: 'charts', selector: {select: {multiple: true, mode: 'list', options: GRAFIEKEN.map(v => ({value: v, label: T.o[v]}))}}}, {name: 'distance_filters', selector: {text: {}}}, getal('default_distance_filter', 1000), getal('min_distance', 100, 0.1)])),
+    groep('g_indeling', [keuze('layout'), {name: 'panel_width', selector: {number: {min: 200, max: 800, step: 10, mode: 'box', unit_of_measurement: 'px'}}}, {name: 'map_style', selector: {select: {mode: 'dropdown', custom_value: true, options: KEUZES.map_style.map(v => ({value: v, label: T.o[v] || v}))}}}]),
   ];
 };
 
@@ -866,9 +869,9 @@ class EbikeRidesCardEditor extends HTMLElement {
         for (const k of EDITOR_LIJSTEN) if (typeof c[k] === 'string') {
           const L = k === 'speed_colors' ? lijstStr(c[k]) : lijstNum(c[k]);
           if (k === 'distance_filters') c[k] = c[k].trim() === EDITOR_STANDAARD.distance_filters ? undefined : L;
-          else if (k === 'charts') c[k] = L.length && L.join(', ') !== EDITOR_STANDAARD.charts ? L : undefined;
           else c[k] = L.length ? L : undefined;
         }
+        if (Array.isArray(c.charts)) { const L = geldigeGrafieken(c.charts); c.charts = L.length === GRAFIEKEN.length ? undefined : GRAFIEKEN.filter(k => L.includes(k)); }
         // Waarden gelijk aan de standaard niet opslaan, zodat de YAML kort blijft.
         for (const k of Object.keys(c)) if (c[k] === '' || c[k] == null || (k !== 'distance_filters' && c[k] === EDITOR_STANDAARD[k]) || ((k === 'min_distance' || k === 'default_distance_filter') && !c[k])) delete c[k];
         this._c = c;
@@ -878,6 +881,7 @@ class EbikeRidesCardEditor extends HTMLElement {
     }
     const d = {...EDITOR_STANDAARD, ...this._c};
     for (const k of EDITOR_LIJSTEN) if (Array.isArray(d[k])) d[k] = d[k].join(', ');
+    d.charts = geldigeGrafieken(d.charts);
     this._f.hass = this._h; this._f.data = d;
   }
 }
