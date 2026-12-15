@@ -22,7 +22,14 @@ Routes for the heatmap and search are fetched once per ride and stored in your b
 
 ## Installation
 
-### HACS
+### Marketplace (Home Assistant 2026.11 and later)
+
+1. Go to **Settings → Marketplace**.
+2. Search for **eBike Rides Card** and install it.
+   (Not listed yet? Choose **Add from link** and enter `https://github.com/sanderabbink/ebike-rides-card`.)
+3. Reload your browser.
+
+### HACS (Home Assistant 2026.10 and older)
 
 1. Open HACS in Home Assistant.
 2. Search for **eBike Rides Card** and download it.
