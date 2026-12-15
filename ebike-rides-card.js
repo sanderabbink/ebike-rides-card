@@ -2,12 +2,24 @@
  * eBike Rides Card – kaart, warmtekaart, rittenlijst en totalen voor de Bosch eBike-integratie
  * (https://github.com/Xunil99/ha-bosch-ebike).
  */
-const VERSION = '1.0.1';
+const VERSION = '1.2.0';
 
 // Gedeeld tussen alle kaarten op de pagina: opgehaalde routes en zoekresultaten.
 const GEDEELD = window.__ebikeRidesCache || (window.__ebikeRidesCache = {tracks: {}, sporen: new Map(), geo: {}});
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+// Lijsten uit de configuratie: als YAML-lijst of als tekst ("15, 22, 27").
+const lijstStr = v => (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\s]+/)).map(x => String(x).trim()).filter(Boolean);
+const lijstNum = v => lijstStr(v).map(Number);
+// Configuratiewaarden naar de interne namen.
+const MODI = {ride: 'rit', heatmap: 'warmte'};
+const PERIODES = {week: 'week', month: 'maand', year: 'jaar', records: 'records'};
+const WARMTE = {'30d': '30', year: 'jaar', all: 'alles'};
+const GRAFIEKEN = ['speed', 'power', 'cadence'];
+const KEUZES = {
+  units: ['metric', 'imperial'], default_view: Object.keys(MODI), default_period: Object.keys(PERIODES),
+  heatmap_period: Object.keys(WARMTE), default_chart: GRAFIEKEN, map_style: ['auto', 'openfreemap'], layout: ['auto', 'wide', 'compact'], language: ['nl', 'en'],
+};
 const TEKST = {
   nl: {
     laadFout: 'Ritten konden niet worden geladen',
@@ -18,13 +30,13 @@ const TEKST = {
     speed: 'Snelheid', power: 'Vermogen', cadence: 'Trapfrequentie', kmh: 'km/u', rpm: 'omw/min',
     kaartFout: 'Kaart kon niet laden',
     rit: 'Rit', warmte: 'Warmtekaart', ritN: n => (n === 1 ? 'rit' : 'ritten'), ritten: 'ritten',
-    vanaf: k => `vanaf ${k} km`,
+    vanaf: (k, u) => `vanaf ${k} ${u}`,
     d30: '30 dagen', ditJaar: 'Dit jaar', alles: 'Alles', alle: 'Alle',
     week: 'Week', maand: 'Maand', jaar: 'Jaar', records: 'Records',
     dezeWeek: 'Deze week', vorigeWeek: 'vorige week', dezeMaand: 'Deze maand', vorigeMaand: 'vorige maand', vorigJaar: 'vorig jaar',
     afstand: 'Afstand', rijtijd: 'Rijtijd', aantal: 'Ritten',
     verschil: v => `t.o.v. zelfde moment ${v}`,
-    vorigTot: (v, km, n) => `${cap(v)} totaal: ${km} km in ${n} ritten`,
+    vorigTot: (v, km, n) => `${cap(v)} totaal: ${km} in ${n} ritten`,
     langste: 'Langste rit', snelste: 'Snelste rit', langsteTijd: 'Langste rijtijd', drukWeek: 'Drukste week', drukMaand: 'Drukste maand',
     weekVan: d => 'week van ' + d,
     zoekKop: q => `Zoeken · ${q}`, langsPlek: 'Ritten die door of langs deze plek gaan', plekZoeken: 'Plaats zoeken…',
@@ -35,7 +47,7 @@ const TEKST = {
     warmteUitleg: 'Tik op een rit in de lijst om terug te gaan naar de ritweergave. Opgehaalde routes worden in deze browser bewaard, dus de volgende keer gaat het meteen.',
     laatsteRit: 'Laatste rit', routeLaden: 'Route laden…', geenRoute: 'Geen route voor deze rit',
     rijden: 'rijden', gemSnel: 'Gem. snelheid', maxSnel: 'Max. snelheid', hoogte: 'Hoogte', accu: 'Accu', gem: 'gem.', max: 'max.',
-    stip25: 'stippellijn = 25 km/u', stipGem: v => `stippellijn = gem. ${v}`, schuif: 'schuif voor details',
+    stipRef: v => `stippellijn = ${v}`, stipGem: v => `stippellijn = gem. ${v}`, schuif: 'schuif voor details',
     meer: 'Meer ritten', wissen: '✕ wissen', zoekPh: 'Zoek plaats, bijv. Den Helder', zoek: 'Zoek',
     rittenTel: n => `Ritten (${n})`, rittenVan: (a, b) => `Ritten (${a} van ${b})`, bij: (n, q) => `${n} ${n === 1 ? 'rit' : 'ritten'} bij ${q}`,
     geenGevonden: 'Geen ritten gevonden', zoeken: 'Zoeken…', totalen: 'Totalen', u: 'u',
@@ -49,13 +61,13 @@ const TEKST = {
     speed: 'Speed', power: 'Power', cadence: 'Cadence', kmh: 'km/h', rpm: 'rpm',
     kaartFout: 'Map could not be loaded',
     rit: 'Ride', warmte: 'Heatmap', ritN: n => (n === 1 ? 'ride' : 'rides'), ritten: 'rides',
-    vanaf: k => `from ${k} km`,
+    vanaf: (k, u) => `from ${k} ${u}`,
     d30: '30 days', ditJaar: 'This year', alles: 'All', alle: 'All',
     week: 'Week', maand: 'Month', jaar: 'Year', records: 'Records',
     dezeWeek: 'This week', vorigeWeek: 'last week', dezeMaand: 'This month', vorigeMaand: 'last month', vorigJaar: 'last year',
     afstand: 'Distance', rijtijd: 'Riding time', aantal: 'Rides',
     verschil: v => `vs. same point ${v}`,
-    vorigTot: (v, km, n) => `${cap(v)} total: ${km} km in ${n} rides`,
+    vorigTot: (v, km, n) => `${cap(v)} total: ${km} in ${n} rides`,
     langste: 'Longest ride', snelste: 'Fastest ride', langsteTijd: 'Longest riding time', drukWeek: 'Busiest week', drukMaand: 'Busiest month',
     weekVan: d => 'week of ' + d,
     zoekKop: q => `Search · ${q}`, langsPlek: 'Rides passing through or near this place', plekZoeken: 'Looking up place…',
@@ -66,7 +78,7 @@ const TEKST = {
     warmteUitleg: 'Tap a ride in the list to return to the ride view. Fetched routes are stored in this browser, so next time it is instant.',
     laatsteRit: 'Latest ride', routeLaden: 'Loading route…', geenRoute: 'No route for this ride',
     rijden: 'riding', gemSnel: 'Avg. speed', maxSnel: 'Max. speed', hoogte: 'Elevation', accu: 'Battery', gem: 'avg.', max: 'max.',
-    stip25: 'dashed line = 25 km/h', stipGem: v => `dashed line = avg. ${v}`, schuif: 'slide for details',
+    stipRef: v => `dashed line = ${v}`, stipGem: v => `dashed line = avg. ${v}`, schuif: 'slide for details',
     meer: 'More rides', wissen: '✕ clear', zoekPh: 'Search place, e.g. Amsterdam', zoek: 'Search',
     rittenTel: n => `Rides (${n})`, rittenVan: (a, b) => `Rides (${a} of ${b})`, bij: (n, q) => `${n} ${n === 1 ? 'ride' : 'rides'} near ${q}`,
     geenGevonden: 'No rides found', zoeken: 'Searching…', totalen: 'Totals', u: 'h',
@@ -86,8 +98,33 @@ function maakKaart(card) {
   const t = (k, ...a) => { const v = (TEKST[F.taal] || TEKST.en)[k] ?? TEKST.en[k]; return typeof v === 'function' ? v(...a) : v; };
   const z = v => `calc(${v}px * var(--ebike-rides-scale, var(--hs-schaal, 1)))`;
   const C = {b: '#5b8def', g: '#7fb38f', y: '#d8b45a', o: '#d98e4a', r: '#c96b6b', n: '#8fa9b8'};
-  const BAND = [[15, C.b, '< 15'], [22, C.g, '15–22'], [27, C.y, '22–27'], [999, C.o, '> 27']];
-  const kleurV = v => (BAND.find(b => (v || 0) < b[0]) || BAND[3])[1];
+  // Eenheden: de integratie levert meters en km/u; omrekenen gebeurt alleen voor de weergave.
+  const imp = () => cfg().units === 'imperial';
+  const D = m => (m || 0) / (imp() ? 1609.344 : 1000);
+  const S = v => (v || 0) / (imp() ? 1.609344 : 1);
+  const E = m => Math.round((m || 0) * (imp() ? 3.28084 : 1));
+  const du = () => (imp() ? 'mi' : 'km');
+  const su = () => (imp() ? 'mph' : t('kmh'));
+  const eu = () => (imp() ? 'ft' : 'm');
+  const toon = k => cfg()[k] !== false;
+  F.ref = () => (cfg().speed_reference != null ? +cfg().speed_reference : imp() ? 16 : 25);
+  F.filters = () => (cfg().distance_filters != null ? lijstNum(cfg().distance_filters) : [10, 25, 50]);
+  F.paneel = () => +cfg().panel_width || 320;
+  F.grafieken = () => (cfg().charts != null ? lijstStr(cfg().charts).filter(k => GRAFIEKEN.includes(k)) : GRAFIEKEN);
+  // Snelheidsbanden: grenzen in de gekozen eenheid, met eigen kleuren als die zijn opgegeven.
+  const KLEUREN = [C.b, C.g, C.y, C.o, C.r, '#b07ad9'];
+  let bandVan, bandL;
+  F.band = () => {
+    if (bandVan === card._config && bandL) return bandL;
+    const g = cfg().speed_bands != null ? lijstNum(cfg().speed_bands) : imp() ? [9, 14, 17] : [15, 22, 27];
+    const k = cfg().speed_colors != null ? lijstStr(cfg().speed_colors) : [];
+    const f = x => nl(x, Number.isInteger(x) ? 0 : 1);
+    bandL = g.map((x, i) => [x, k[i] || KLEUREN[i % KLEUREN.length], i ? f(g[i - 1]) + '–' + f(x) : '< ' + f(x)]);
+    bandL.push([Infinity, k[g.length] || KLEUREN[Math.min(g.length, KLEUREN.length - 1)], '> ' + f(g.length ? g[g.length - 1] : 0)]);
+    bandVan = card._config;
+    return bandL;
+  };
+  const kleurV = v => { const B = F.band(); return (B.find(b => (v || 0) < b[0]) || B[B.length - 1])[1]; };
   const nl = (v, d = 0) => { const s = Number(v).toFixed(d); return F.taal === 'nl' ? s.replace('.', ',') : s; };
   const datum = x => new Date(x).toLocaleDateString(F.loc, {weekday: 'short', day: 'numeric', month: 'short'});
   const tijd = x => new Date(x).toLocaleTimeString(F.loc, {hour: '2-digit', minute: '2-digit'});
@@ -95,11 +132,11 @@ function maakKaart(card) {
   const FIETS = 'M5,20.5A3.5,3.5 0 0,1 1.5,17A3.5,3.5 0 0,1 5,13.5A3.5,3.5 0 0,1 8.5,17A3.5,3.5 0 0,1 5,20.5M5,12A5,5 0 0,0 0,17A5,5 0 0,0 5,22A5,5 0 0,0 10,17A5,5 0 0,0 5,12M14.8,10H19V8.2H15.8L13.86,4.93C13.57,4.43 13,4.1 12.4,4.1C11.93,4.1 11.5,4.29 11.2,4.6L7.5,8.29C7.19,8.6 7,9 7,9.5C7,10.13 7.33,10.66 7.85,10.97L11.2,13V18H13V11.5L10.75,9.85L13.07,7.5M19,20.5A3.5,3.5 0 0,1 15.5,17A3.5,3.5 0 0,1 19,13.5A3.5,3.5 0 0,1 22.5,17A3.5,3.5 0 0,1 19,20.5M19,12A5,5 0 0,0 14,17A5,5 0 0,0 19,22A5,5 0 0,0 24,17A5,5 0 0,0 19,12M16,4.8C17,4.8 17.8,4 17.8,3C17.8,2 17,1.2 16,1.2C15,1.2 14.2,2 14.2,3C14.2,4 15,4.8 16,4.8Z';
   const ic = (p, kleur, maat) => `<svg viewBox="0 0 24 24" style="width:${z(maat)};height:${z(maat)};fill:${kleur};flex:none"><path d="${p}"/></svg>`;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-  const GRAF = () => ({speed: [t('speed'), t('kmh'), C.g, 1], power: [t('power'), 'W', C.o, 0], cadence: [t('cadence'), t('rpm'), C.b, 0]});
+  const GRAF = () => ({speed: [t('speed'), su(), C.g, 1], power: [t('power'), 'W', C.o, 0], cadence: [t('cadence'), t('rpm'), C.b, 0]});
   const maandNaam = (y, m) => new Date(y, m, 1).toLocaleDateString(F.loc, {month: 'long', year: 'numeric'});
-  const kmS = L => L.reduce((s, a) => s + (a.distance || 0), 0) / 1000;
+  const kmS = L => D(L.reduce((s, a) => s + (a.distance || 0), 0));
   const chipKnop = (actief, tekst, actie, donkerBg) => `<div data-a="${actie}" style="cursor:pointer;padding:${z(7)} ${z(13)};border-radius:${z(18)};font-size:${z(14)};white-space:nowrap;${actief ? `background:${C.g};color:#10231a;font-weight:600` : `background:${donkerBg ? 'rgba(20,20,20,0.75)' : 'rgba(127,127,127,0.15)'};color:var(--primary-text-color)`}">${tekst}</div>`;
-  F.mob = () => (card.offsetWidth || window.innerWidth) < 768;
+  F.mob = () => { const l = cfg().layout; if (l === 'wide') return false; if (l === 'compact') return true; return (card.offsetWidth || window.innerWidth) < 768; };
   const aanraak = () => window.matchMedia('(pointer: coarse)').matches;
 
   F.doe = s => {
@@ -108,15 +145,23 @@ function maakKaart(card) {
     F[m[1]](arg);
   };
 
+  // Korte ritten (min_distance) tellen nergens mee: niet in de lijst, de totalen, de records of de kaarten.
+  F.filterMin = () => {
+    if (!F.alle) return;
+    const m = +cfg().min_distance || 0;
+    F.acts = m ? F.alle.filter(a => D(a.distance) >= m) : F.alle;
+    if (!F.sel || !F.acts.some(a => a.id === F.sel)) F.sel = F.acts.length ? F.acts[0].id : null;
+  };
   F.laad = async () => {
     if (F.bezig) return; F.bezig = true; F.geladen = Date.now();
     try {
       const r = await F.hass.callWS({type: 'bosch_ebike/list_activities'});
-      F.acts = (r.activities || []).filter(a => a.startTime).sort((a, b) => b.startTime.localeCompare(a.startTime));
+      F.alle = (r.activities || []).filter(a => a.startTime).sort((a, b) => b.startTime.localeCompare(a.startTime));
       F.fout = null;
-      if (!F.sel || !F.acts.some(a => a.id === F.sel)) F.sel = F.acts.length ? F.acts[0].id : null;
+      F.filterMin();
     } catch (e) { F.fout = e && e.code === 'unknown_command' ? t('geenIntegratie') : t('laadFout'); }
     F.bezig = false; F.verf();
+    if (F.modus === 'warmte') F.warmteLaad();
     if (F.sel) await F.spoor(F.sel);
     F.voorladen();
   };
@@ -252,9 +297,9 @@ function maakKaart(card) {
   F.heatRitten = () => { const van = F.heatVan(); return F.acts.filter(a => new Date(a.startTime) >= van && F.sporen.has(a.id)).map(a => ({id: a.id, distance: a.distance, c: F.sporen.get(a.id)})); };
 
   // Filter op afstand en zoeken op plaats.
-  F.past = x => (x.distance || 0) >= F.km * 1000 && (!F.zoek || !F.zoek.ids || F.zoek.ids.has(x.id));
+  F.past = x => D(x.distance) >= F.km && (!F.zoek || !F.zoek.ids || F.zoek.ids.has(x.id));
   F.zetKm = k => { F.km = k; F.zoekGetekend = null; F.deel(); F.teken(); };
-  F.kmHtml = () => [[0, t('alle')], [10, '10+ km'], [25, '25+ km'], [50, '50+ km']].map(([k, s]) => chipKnop(F.km === k, s, `zetKm(${k})`)).join('');
+  F.kmHtml = () => { const L = F.filters(); return L.length ? [[0, t('alle')], ...L.map(k => [k, k + '+ ' + du()])].map(([k, s]) => chipKnop(F.km === k, s, `zetKm(${k})`)).join('') : ''; };
   F.zoekBereken = () => {
     const Z = F.zoek; if (!Z) return;
     const ids = new Set(), q = Z.q.toLowerCase();
@@ -334,17 +379,20 @@ function maakKaart(card) {
     }
     return false;
   };
+  F.stijlKeuze = () => cfg().map_style || 'auto';
   F.stijl = async () => {
-    if (await F.haKaart()) { F.isHa = true; return location.origin + '/static/map/dark.json'; }
+    const k = F.stijlKeuze();
+    if (k !== 'auto' && k !== 'openfreemap') { F.isHa = false; return k; }
+    if (k === 'auto' && await F.haKaart()) { F.isHa = true; return location.origin + '/static/map/dark.json'; }
     F.isHa = false;
     return 'https://tiles.openfreemap.org/styles/dark';
   };
   // Viel hij terug op een andere kaart? Elke 30 s opnieuw kijken en zodra het kan overschakelen naar de HA-kaart.
   F.herstelKaart = async () => {
     if (F.herstelBezig) return; F.herstelBezig = true;
-    while (F.map && !F.isHa) {
+    while (F.map && !F.isHa && F.stijlKeuze() === 'auto') {
       await new Promise(r => setTimeout(r, 30000));
-      if (F.map && !F.isHa && await F.haKaart()) { F.isHa = true; F.geenFit = true; F.map.setStyle(location.origin + '/static/map/dark.json', {diff: false}); }
+      if (F.map && !F.isHa && F.stijlKeuze() === 'auto' && await F.haKaart()) { F.isHa = true; F.geenFit = true; F.map.setStyle(location.origin + '/static/map/dark.json', {diff: false}); }
     }
     F.herstelBezig = false;
   };
@@ -387,7 +435,7 @@ function maakKaart(card) {
         map.addLayer({id: 'cursor', type: 'circle', source: 'cursor', paint: {'circle-radius': 7, 'circle-color': '#fff', 'circle-stroke-color': '#000', 'circle-stroke-width': 3}});
         F.mapKlaar = true; F.teken(); F.geenFit = false;
       });
-      if (!F.isHa) F.herstelKaart();
+      if (!F.isHa && F.stijlKeuze() === 'auto') F.herstelKaart();
     } catch (e) { F.mapFout = true; F.verf(); }
     F.mapBezig = false;
   };
@@ -449,7 +497,7 @@ function maakKaart(card) {
       if (pts.length < 2) { m.getSource('rit').setData({type: 'FeatureCollection', features: []}); m.getSource('punten').setData({type: 'FeatureCollection', features: []}); F.getekend = nieuw; return; }
       const feats = []; let cur = null, b = [[180, 90], [-180, -90]];
       for (let i = 1; i < pts.length; i++) {
-        const k = kleurV(pts[i].speed), p0 = [pts[i - 1].lon, pts[i - 1].lat], p1 = [pts[i].lon, pts[i].lat];
+        const k = kleurV(S(pts[i].speed)), p0 = [pts[i - 1].lon, pts[i - 1].lat], p1 = [pts[i].lon, pts[i].lat];
         if (cur && cur.properties.k === k) cur.geometry.coordinates.push(p1);
         else { cur = {type: 'Feature', properties: {k}, geometry: {type: 'LineString', coordinates: [p0, p1]}}; feats.push(cur); }
       }
@@ -472,10 +520,10 @@ function maakKaart(card) {
     const tot = pts[pts.length - 1].distance || 0, doel = f * tot;
     let lo = 0, hi = pts.length - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if ((pts[mid].distance || 0) < doel) lo = mid + 1; else hi = mid; }
-    const p = pts[lo], g = GRAF()[el.dataset.schuif] || GRAF().speed, v = p[el.dataset.schuif];
+    const p = pts[lo], key = el.dataset.schuif, g = GRAF()[key] || GRAF().speed, ruw = p[key], v = ruw == null ? null : key === 'speed' ? S(ruw) : ruw;
     const lijn = el.querySelector('#fkcur'); if (lijn) { lijn.setAttribute('x1', f * 800); lijn.setAttribute('x2', f * 800); lijn.style.display = ''; }
     const lees = F.el.querySelector('#fklees');
-    if (lees) lees.textContent = `${nl((p.distance || 0) / 1000, 1)} km · ${v == null ? '–' : nl(v, g[3]) + ' ' + g[1]}`;
+    if (lees) lees.textContent = `${nl(D(p.distance), 1)} ${du()} · ${v == null ? '–' : nl(v, g[3]) + ' ' + g[1]}`;
     if (F.map && F.mapKlaar) F.map.getSource('cursor').setData({type: 'Feature', properties: {}, geometry: {type: 'Point', coordinates: [p.lon, p.lat]}});
   };
   F.schuifWeg = el => {
@@ -486,22 +534,22 @@ function maakKaart(card) {
 
   F.kaart = (mob, status, kop, info) => `<div id="fkmap" style="position:relative;width:100%;flex:${mob ? '1.3 1 0' : '1 1 auto'};min-height:${z(mob ? 170 : 220)};border-radius:${z(12)};overflow:hidden;border:1px solid rgba(127,127,127,0.2);background:#1b1e22">
 <div id="fkstatus">${status}</div>
-<div id="fkboven" style="position:absolute;top:${z(10)};left:${z(10)};z-index:3;max-width:min(${z(460)}, calc(100% - ${z(70)}));padding:${z(10)} ${z(14)} ${z(10)} ${z(10)};background:rgba(16,18,22,0.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(0,0,0,0.35);border-radius:${z(14)};box-sizing:border-box">${kop}<div id="fkmodus" style="display:flex;gap:${z(6)};margin-top:${z(10)}">${F.modusHtml()}</div>${mob ? '' : `<div id="fklegenda" style="margin-top:${z(8)}">${F.legenda()}</div>`}</div>
+<div id="fkboven" style="position:absolute;top:${z(10)};left:${z(10)};z-index:3;max-width:min(${z(460)}, calc(100% - ${z(70)}));padding:${z(10)} ${z(14)} ${z(10)} ${z(10)};background:rgba(16,18,22,0.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(0,0,0,0.35);border-radius:${z(14)};box-sizing:border-box">${kop}<div id="fkmodus" style="display:${F.modusHtml() ? 'flex' : 'none'};gap:${z(6)};margin-top:${z(toon('show_header') ? 10 : 0)}">${F.modusHtml()}</div>${mob ? '' : `<div id="fklegenda" style="margin-top:${z(toon('show_header') || F.modusHtml() ? 8 : 0)}">${F.legenda()}</div>`}</div>
 ${mob ? '' : `<div id="fkinfo" style="position:absolute;left:${z(10)};right:${z(48)};bottom:${z(10)};z-index:3;padding:${z(10)} ${z(14)};${info ? '' : 'display:none;'}background:rgba(16,18,22,0.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(0,0,0,0.35);border-radius:${z(14)};box-sizing:border-box">${info}</div>`}
 ${mob ? `<div id="fklegenda" style="position:absolute;left:${z(10)};bottom:${z(10)};z-index:3;max-width:calc(100% - ${z(90)})">${F.legenda()}</div>` : ''}
 </div>`;
-  F.modusHtml = () => chipKnop(F.modus === 'rit', t('rit'), "zetModus('rit')") + chipKnop(F.modus === 'warmte', t('warmte'), "zetModus('warmte')") + (F.zoek ? chipKnop(F.modus === 'zoek', '⌕ ' + esc(F.zoek.plek ? F.zoek.plek.naam : F.zoek.q), "zetModus('zoek')") : '');
+  F.modusHtml = () => (!toon('show_heatmap') && !F.zoek ? '' : chipKnop(F.modus === 'rit', t('rit'), "zetModus('rit')") + (toon('show_heatmap') ? chipKnop(F.modus === 'warmte', t('warmte'), "zetModus('warmte')") : '')) + (F.zoek ? chipKnop(F.modus === 'zoek', '⌕ ' + esc(F.zoek.plek ? F.zoek.plek.naam : F.zoek.q), "zetModus('zoek')") : '');
   F.legenda = () => {
     const vak = inh => `<div style="display:flex;gap:${z(8)};flex-wrap:wrap;align-items:center;padding:${z(5)} ${z(10)};border-radius:${z(10)};background:rgba(20,20,20,0.75);font-size:${z(11)};color:var(--primary-text-color)">${inh}</div>`;
-    if (F.modus === 'zoek' && F.zoek) return vak(`<span style="display:inline-flex;align-items:center;gap:${z(4)}"><span style="width:${z(14)};height:${z(3)};border-radius:2px;background:#6fc3ff"></span>${t('ritten')}</span>` + (F.zoek.plek ? `<span style="display:inline-flex;align-items:center;gap:${z(4)}"><span style="width:${z(9)};height:${z(9)};border-radius:50%;background:#6fc3ff;border:2px solid #fff;box-sizing:border-box"></span>${esc(F.zoek.plek.naam)}</span>` : '') + (F.km ? `<span style="color:var(--secondary-text-color)">${t('vanaf', F.km)}</span>` : ''));
-    if (F.modus === 'rit') return vak(BAND.map(b => `<span style="display:inline-flex;align-items:center;gap:${z(4)}"><span style="width:${z(10)};height:${z(4)};border-radius:2px;background:${b[1]}"></span>${b[2]}</span>`).join('') + `<span style="color:var(--secondary-text-color)">${t('kmh')}</span>`);
+    if (F.modus === 'zoek' && F.zoek) return vak(`<span style="display:inline-flex;align-items:center;gap:${z(4)}"><span style="width:${z(14)};height:${z(3)};border-radius:2px;background:#6fc3ff"></span>${t('ritten')}</span>` + (F.zoek.plek ? `<span style="display:inline-flex;align-items:center;gap:${z(4)}"><span style="width:${z(9)};height:${z(9)};border-radius:50%;background:#6fc3ff;border:2px solid #fff;box-sizing:border-box"></span>${esc(F.zoek.plek.naam)}</span>` : '') + (F.km ? `<span style="color:var(--secondary-text-color)">${t('vanaf', F.km, du())}</span>` : ''));
+    if (F.modus === 'rit') return vak(F.band().map(b => `<span style="display:inline-flex;align-items:center;gap:${z(4)}"><span style="width:${z(10)};height:${z(4)};border-radius:2px;background:${b[1]}"></span>${b[2]}</span>`).join('') + `<span style="color:var(--secondary-text-color)">${su()}</span>`);
     return `<div style="display:flex;gap:${z(6)};flex-wrap:wrap">${[['30', t('d30')], ['jaar', t('ditJaar')], ['alles', t('alles')]].map(([k, s]) => chipKnop(F.heatP === k, s, `zetHeat('${k}')`, true)).join('')}</div>`;
   };
 
   F.profiel = (pts, key) => {
     const kleur = GRAF()[key][2];
     const W = 800, H = 90, d = pts.map(p => p.distance || 0), totaal = d[d.length - 1] || 1;
-    const waarden = pts.map(p => p[key] || 0), vmax = Math.max(key === 'speed' ? 30 : 1, ...waarden) * 1.05;
+    const waarden = pts.map(p => (key === 'speed' ? S(p[key]) : p[key] || 0)), vmax = Math.max(key === 'speed' ? F.ref() * 1.2 : 1, ...waarden) * 1.05;
     const stap = Math.max(1, Math.floor(pts.length / 300));
     const Q = [];
     for (let i = 0; i < pts.length; i += stap) {
@@ -510,7 +558,7 @@ ${mob ? `<div id="fklegenda" style="position:absolute;left:${z(10)};bottom:${z(1
     }
     const lijn = Q.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
     const nz = waarden.filter(v => v > 0), gem = nz.length ? nz.reduce((a, b) => a + b, 0) / nz.length : 0;
-    const ref = key === 'speed' ? 25 : gem, yRef = H - ref / vmax * (H - 6);
+    const ref = key === 'speed' ? F.ref() : gem, yRef = H - ref / vmax * (H - 6);
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="display:block;width:100%;height:${z(70)}">
 <defs><linearGradient id="fkg${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${kleur}" stop-opacity="0.35"/><stop offset="1" stop-color="${kleur}" stop-opacity="0"/></linearGradient></defs>
 <line x1="0" x2="${W}" y1="${yRef.toFixed(1)}" y2="${yRef.toFixed(1)}" stroke="rgba(127,127,127,0.45)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
@@ -536,8 +584,8 @@ ${mob ? `<div id="fklegenda" style="position:absolute;left:${z(10)};bottom:${z(1
     if (F.periode === 'records') return chips + F.records();
     return chips + `
 <div style="font-size:${z(12)};letter-spacing:.04em;text-transform:uppercase;color:${C.g};margin-bottom:${z(6)}">${naam}</div>
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:${z(10)}">${cijf(t('afstand'), nl(km, 1) + ' km')}${cijf(t('aantal'), cur.length)}${cijf(t('rijtijd'), duur(cur.reduce((s, x) => s + (x.durationWithoutStops || 0), 0)))}</div>
-<div style="font-size:${z(13)};color:var(--secondary-text-color);margin-top:${z(8)};line-height:1.45"><span style="color:${dif >= 0 ? C.g : C.o}">${dif >= 0 ? '▲' : '▼'} ${nl(Math.abs(dif), 1)} km</span> ${t('verschil', vorigNaam)}<br>${t('vorigTot', vorigNaam, nl(kmS(vt), 1), vt.length)}</div>`;
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:${z(10)}">${cijf(t('afstand'), nl(km, 1) + ' ' + du())}${cijf(t('aantal'), cur.length)}${cijf(t('rijtijd'), duur(cur.reduce((s, x) => s + (x.durationWithoutStops || 0), 0)))}</div>
+<div style="font-size:${z(13)};color:var(--secondary-text-color);margin-top:${z(8)};line-height:1.45"><span style="color:${dif >= 0 ? C.g : C.o}">${dif >= 0 ? '▲' : '▼'} ${nl(Math.abs(dif), 1)} ${du()}</span> ${t('verschil', vorigNaam)}<br>${t('vorigTot', vorigNaam, nl(kmS(vt), 1) + ' ' + du(), vt.length)}</div>`;
   };
   F.records = () => {
     const A = F.acts; if (!A.length) return '';
@@ -550,11 +598,11 @@ ${mob ? `<div id="fklegenda" style="position:absolute;left:${z(10)};bottom:${z(1
     const regel = (label, waarde, sub, id) => `<div ${id ? `data-a="kies('${esc(id)}')"` : ''} style="${id ? 'cursor:pointer;' : ''}display:flex;justify-content:space-between;align-items:baseline;gap:${z(10)};padding:${z(6)} ${z(4)};border-bottom:1px solid rgba(127,127,127,0.12)">
 <div style="min-width:0"><div style="font-size:${z(13)};color:var(--primary-text-color)">${label}</div><div style="font-size:${z(12)};color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>
 <div style="font-size:${z(14)};color:${C.y};white-space:nowrap;flex:none">${waarde}</div></div>`;
-    return `${regel(t('langste'), nl((lang.distance || 0) / 1000, 1) + ' km', jr(lang), lang.id)}
-${regel(t('snelste'), nl((snel.speed || {}).average || 0, 1) + ' ' + t('kmh'), jr(snel) + ' · ' + nl((snel.distance || 0) / 1000, 1) + ' km', snel.id)}
+    return `${regel(t('langste'), nl(D(lang.distance), 1) + ' ' + du(), jr(lang), lang.id)}
+${regel(t('snelste'), nl(S((snel.speed || {}).average), 1) + ' ' + su(), jr(snel) + ' · ' + nl(D(snel.distance), 1) + ' ' + du(), snel.id)}
 ${regel(t('langsteTijd'), duur(duurst.durationWithoutStops), jr(duurst), duurst.id)}
-${regel(t('drukWeek'), nl(bw[1] / 1000, 0) + ' km', t('weekVan', wd.toLocaleDateString(F.loc, {day: 'numeric', month: 'short', year: 'numeric'})))}
-${regel(t('drukMaand'), nl(bm[1] / 1000, 0) + ' km', maandNaam(Math.floor(bm[0] / 12), bm[0] % 12))}`;
+${regel(t('drukWeek'), nl(D(bw[1]), 0) + ' ' + du(), t('weekVan', wd.toLocaleDateString(F.loc, {day: 'numeric', month: 'short', year: 'numeric'})))}
+${regel(t('drukMaand'), nl(D(bm[1]), 0) + ' ' + du(), maandNaam(Math.floor(bm[0] / 12), bm[0] % 12))}`;
   };
 
   F.html = () => {
@@ -563,16 +611,18 @@ ${regel(t('drukMaand'), nl(bm[1] / 1000, 0) + ' km', maandNaam(Math.floor(bm[0] 
     if (!F.acts) return `<div style="padding:${z(20)};color:var(--secondary-text-color)">${t('laden')}</div>`;
     if (!F.acts.length) return `<div style="padding:${z(20)};color:var(--secondary-text-color)">${t('geen')}</div>`;
     if (F.toon < 60) F.toon = 60;
+    if (F.tab === 'totalen' && !toon('show_totals')) F.tab = 'rit';
+    if (F.modus === 'warmte' && !toon('show_heatmap')) F.modus = 'rit';
     const warm = F.modus === 'warmte', zk = F.modus === 'zoek' && F.zoek;
     const a = F.acts.find(x => x.id === F.sel) || F.acts[0];
     const pts = F.tracks[a.id];
-    const km = (a.distance || 0) / 1000, sp = a.speed || {}, el = a.elevation || {}, ac = a.consumption;
+    const km = D(a.distance), sp = a.speed || {}, el = a.elevation || {}, ac = a.consumption;
     const pil = (s, midden) => midden ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;pointer-events:none"><span style="padding:${z(6)} ${z(12)};border-radius:${z(10)};background:rgba(20,20,20,0.75);color:var(--secondary-text-color)">${s}</span></div>` : `<div style="position:absolute;${mob ? `bottom:${z(44)};right:${z(10)}` : `top:${z(10)};right:${z(52)}`};z-index:2;pointer-events:none;padding:${z(4)} ${z(10)};border-radius:${z(10)};font-size:${z(12)};color:var(--secondary-text-color);background:rgba(20,20,20,0.75)">${s}</div>`;
     let kopHtml, status = '', info;
     if (zk) {
       const Z = F.zoek, Rz = F.acts.filter(F.past);
       kopHtml = `<div style="font-size:${z(12)};letter-spacing:.04em;text-transform:uppercase;color:#6fc3ff">${t('zoekKop', esc(Z.plek ? Z.plek.naam : Z.q))}</div>
-<div style="font-size:${z(16)};color:var(--primary-text-color);line-height:1.3">${Rz.length} ${t('ritN', Rz.length)} · ${nl(kmS(Rz), 0)} km${F.km ? ` <span style="font-size:${z(13)};color:var(--secondary-text-color)">${t('vanaf', F.km)}</span>` : ''}</div>
+<div style="font-size:${z(16)};color:var(--primary-text-color);line-height:1.3">${Rz.length} ${t('ritN', Rz.length)} · ${nl(kmS(Rz), 0)} ${du()}${F.km ? ` <span style="font-size:${z(13)};color:var(--secondary-text-color)">${t('vanaf', F.km, du())}</span>` : ''}</div>
 <div style="font-size:${z(13)};color:var(--secondary-text-color);margin-top:${z(2)}">${Z.fout ? Z.fout : Z.plek ? t('langsPlek') : t('plekZoeken')}</div>`;
       if (Z.vak && Z.klaar < Z.totaal) status = pil(t('doorzoeken', Z.klaar, Z.totaal), false);
       info = '';
@@ -580,7 +630,7 @@ ${regel(t('drukMaand'), nl(bm[1] / 1000, 0) + ' km', maandNaam(Math.floor(bm[0] 
       const hid = F.heatIds(), klaar = hid.filter(id => F.sporen.has(id)).length, R = F.heatRitten();
       const pn = {'30': t('laatste30'), jaar: t('ditJaar'), alles: t('alleRitten')}[F.heatP];
       kopHtml = `<div style="font-size:${z(12)};letter-spacing:.04em;text-transform:uppercase;color:#ff7a3d">${t('warmte')} · ${pn}</div>
-<div style="font-size:${z(16)};color:var(--primary-text-color);line-height:1.3">${R.length} ${t('ritN', R.length)} · ${nl(kmS(R), 0)} km</div>
+<div style="font-size:${z(16)};color:var(--primary-text-color);line-height:1.3">${R.length} ${t('ritN', R.length)} · ${nl(kmS(R), 0)} ${du()}</div>
 <div style="font-size:${z(13)};color:var(--secondary-text-color);margin-top:${z(2)}">${t('feller')}</div>`;
       if (F.mapFout) status = pil(t('kaartFout'), true);
       else if (klaar < hid.length) status = pil(t('ophalen', klaar, hid.length), !R.length);
@@ -588,30 +638,30 @@ ${regel(t('drukMaand'), nl(bm[1] / 1000, 0) + ' km', maandNaam(Math.floor(bm[0] 
     } else {
       const jaar = new Date(a.startTime).getFullYear();
       kopHtml = `<div style="font-size:${z(12)};letter-spacing:.04em;text-transform:uppercase;color:${C.g}">${a.id === F.acts[0].id ? t('laatsteRit') : t('rit')} · ${datum(a.startTime)}${jaar !== new Date().getFullYear() ? ' ' + jaar : ''}</div>
-<div style="font-size:${z(16)};color:var(--primary-text-color);line-height:1.3">${esc(a.title || t('rit'))} · ${nl(km, 1)} km</div>
+<div style="font-size:${z(16)};color:var(--primary-text-color);line-height:1.3">${esc(a.title || t('rit'))} · ${nl(km, 1)} ${du()}</div>
 <div style="font-size:${z(13)};color:var(--secondary-text-color);margin-top:${z(2)}">${tijd(a.startTime)}${a.endTime ? '–' + tijd(a.endTime) : ''} · ${duur(a.durationWithoutStops)} ${t('rijden')}</div>`;
       if (F.mapFout) status = pil(t('kaartFout'), true);
       else if (pts === undefined || F.laden[a.id]) status = pil(t('routeLaden'), !F.getekend);
       else if (pts.length < 2) status = pil(t('geenRoute'), true);
       const cijfer = (label, waarde, kleur) => `<div style="min-width:0;text-align:left"><div style="font-size:${z(12)};color:var(--secondary-text-color)">${label}</div><div style="font-size:${z(17)};color:${kleur || 'var(--primary-text-color)'};white-space:nowrap">${waarde}</div></div>`;
       const cijfers = `<div style="display:grid;grid-template-columns:repeat(${mob ? 3 : 6},minmax(0,1fr));gap:${z(10)};margin-top:${z(12)}">
-${cijfer(t('afstand'), nl(km, 1) + ' km')}${cijfer(t('rijtijd'), duur(a.durationWithoutStops))}${cijfer(t('gemSnel'), nl(sp.average || 0, 1) + ' ' + t('kmh'), kleurV(sp.average))}${cijfer(t('maxSnel'), nl(sp.maximum || 0, 1) + ' ' + t('kmh'), kleurV(sp.maximum))}${cijfer(t('hoogte'), '↑ ' + (el.gain || 0) + ' m')}${cijfer(t('accu'), ac ? nl(ac.percentage, 0) + '% · ' + nl(ac.consumed_wh, 0) + ' Wh' : '–')}</div>`;
+${cijfer(t('afstand'), nl(km, 1) + ' ' + du())}${cijfer(t('rijtijd'), duur(a.durationWithoutStops))}${cijfer(t('gemSnel'), nl(S(sp.average), 1) + ' ' + su(), kleurV(S(sp.average)))}${cijfer(t('maxSnel'), nl(S(sp.maximum), 1) + ' ' + su(), kleurV(S(sp.maximum)))}${cijfer(t('hoogte'), '↑ ' + E(el.gain) + ' ' + eu())}${toon('show_battery') ? cijfer(t('accu'), ac ? nl(ac.percentage, 0) + '% · ' + nl(ac.consumed_wh, 0) + ' Wh' : '–') : ''}</div>`;
       let prof = '';
-      if (pts && pts.length > 10) {
-        const G = GRAF(), beschikbaar = Object.keys(G).filter(k => pts.some(p => (p[k] || 0) > 0));
-        const g = beschikbaar.includes(F.grafiek) ? F.grafiek : 'speed', [, eenh, , dec] = G[g];
+      if (toon('show_chart') && F.grafieken().length && pts && pts.length > 10) {
+        const G = GRAF(), beschikbaar = F.grafieken().filter(k => pts.some(p => (p[k] || 0) > 0));
+        const g = beschikbaar.includes(F.grafiek) ? F.grafiek : beschikbaar[0] || 'speed', [, eenh, , dec] = G[g];
         const nz = pts.map(p => p[g] || 0).filter(v => v > 0), gem = nz.length ? nz.reduce((x, y) => x + y, 0) / nz.length : 0;
-        const rust = (g === 'speed' ? t('stip25') : t('stipGem', nl(gem, dec) + ' ' + eenh)) + ' · ' + t('schuif');
+        const rust = (g === 'speed' ? t('stipRef', nl(F.ref(), Number.isInteger(F.ref()) ? 0 : 1) + ' ' + su()) : t('stipGem', nl(gem, dec) + ' ' + eenh)) + ' · ' + t('schuif');
         prof = `<div style="margin-top:${z(12)};text-align:left">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:${z(8)};flex-wrap:wrap;margin-bottom:${z(6)}"><div style="display:flex;gap:${z(6)}">${beschikbaar.map(k => chipKnop(k === g, G[k][0], `zetGrafiek('${k}')`)).join('')}</div>
 <span id="fklees" data-rust="${esc(rust)}" style="font-size:${z(12)};color:var(--secondary-text-color);white-space:nowrap">${rust}</span></div>
 <div data-schuif="${g}" style="cursor:crosshair;touch-action:pan-y">${F.profiel(pts, g)}</div></div>`;
       }
       const kort = (w, l, k) => `<span style="white-space:nowrap"><span style="color:${k || 'var(--primary-text-color)'}">${w}</span> <span style="color:var(--secondary-text-color)">${l}</span></span>`;
-      if (!mob) kopHtml += `<div style="display:flex;flex-wrap:wrap;gap:${z(4)} ${z(12)};margin-top:${z(6)};font-size:${z(13)}">${kort(nl(sp.average || 0, 1) + ' ' + t('kmh'), t('gem'), kleurV(sp.average))}${kort(nl(sp.maximum || 0, 1) + ' ' + t('kmh'), t('max'), kleurV(sp.maximum))}${kort('↑ ' + (el.gain || 0) + ' m', '')}${ac ? kort(nl(ac.percentage, 0) + '%', nl(ac.consumed_wh, 0) + ' Wh') : ''}</div>`;
+      if (!mob) kopHtml += `<div style="display:flex;flex-wrap:wrap;gap:${z(4)} ${z(12)};margin-top:${z(6)};font-size:${z(13)}">${kort(nl(S(sp.average), 1) + ' ' + su(), t('gem'), kleurV(S(sp.average)))}${kort(nl(S(sp.maximum), 1) + ' ' + su(), t('max'), kleurV(S(sp.maximum)))}${kort('↑ ' + E(el.gain) + ' ' + eu(), '')}${ac && toon('show_battery') ? kort(nl(ac.percentage, 0) + '%', nl(ac.consumed_wh, 0) + ' Wh') : ''}</div>`;
       info = mob ? cijfers + prof : prof.replace('margin-top:' + z(12), 'margin-top:0');
     }
-    const kop = `<div id="fkkop"><div style="display:flex;align-items:center;gap:${z(12)};text-align:left">
+    const kop = `<div id="fkkop" style="display:${toon('show_header') ? 'block' : 'none'}"><div style="display:flex;align-items:center;gap:${z(12)};text-align:left">
 <div style="width:${z(36)};height:${z(36)};flex:none;border-radius:50%;background:${zk ? '#6fc3ff' : warm ? '#ffa64d' : C.g}26;display:flex;align-items:center;justify-content:center">${ic(FIETS, zk ? '#6fc3ff' : warm ? '#ff7a3d' : C.g, 20)}</div>
 <div style="min-width:0">${kopHtml}</div></div></div>`;
     // Rittenlijst per maand.
@@ -619,37 +669,37 @@ ${cijfer(t('afstand'), nl(km, 1) + ' km')}${cijfer(t('rijtijd'), duur(a.duration
     const zicht = F.acts.filter(F.past), gefilterd = zicht.length !== F.acts.length;
     for (const x of zicht) { const s = new Date(x.startTime), k = s.getFullYear() * 12 + s.getMonth(); (perMaand[k] = perMaand[k] || []).push(x); }
     const rij = x => {
-      const gekozen = F.modus === 'rit' && x.id === a.id, s = (x.speed || {}).average || 0, id = esc(x.id);
+      const gekozen = F.modus === 'rit' && x.id === a.id, s = S((x.speed || {}).average), id = esc(x.id);
       return `<div data-id="${id}" data-hover="${id}" data-a="kies('${id}')" style="cursor:pointer;display:flex;align-items:center;gap:${z(10)};padding:${z(9)} ${z(10)};border-radius:${z(10)};margin-bottom:${z(4)};background:${gekozen ? C.g + '22' : 'transparent'};border:1px solid ${gekozen ? C.g + '66' : 'transparent'};text-align:left">
 <div style="width:${z(4)};align-self:stretch;border-radius:2px;background:${kleurV(s)};flex:none"></div>
 <div style="flex:1;min-width:0"><div style="font-size:${z(14)};color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.title || t('rit'))}</div>
 <div style="font-size:${z(12)};color:var(--secondary-text-color)">${datum(x.startTime)} · ${tijd(x.startTime)}</div></div>
-<div style="text-align:right;flex:none"><div style="font-size:${z(14)};color:var(--primary-text-color)">${nl((x.distance || 0) / 1000, 1)} km</div><div style="font-size:${z(12)};color:var(--secondary-text-color)">${nl(s, 0)} ${t('kmh')}</div></div></div>`;
+<div style="text-align:right;flex:none"><div style="font-size:${z(14)};color:var(--primary-text-color)">${nl(D(x.distance), 1)} ${du()}</div><div style="font-size:${z(12)};color:var(--secondary-text-color)">${nl(s, 0)} ${su()}</div></div></div>`;
     };
     let rijen = '', n = 0, vorigeK = null;
     for (const x of zicht) {
       if (n >= F.toon) break;
       const s = new Date(x.startTime), k = s.getFullYear() * 12 + s.getMonth();
-      if (k !== vorigeK) { const L = perMaand[k]; rijen += `<div style="position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:baseline;padding:${z(8)} ${z(6)} ${z(6)};margin-top:${vorigeK === null ? 0 : z(6)};background:var(--ha-card-background, var(--card-background-color, #1c1c1c));font-size:${z(12)};letter-spacing:.03em;text-transform:uppercase;color:var(--secondary-text-color)"><span>${maandNaam(s.getFullYear(), s.getMonth())}</span><span style="text-transform:none">${L.length} ${t('ritN', L.length)} · ${nl(kmS(L), 0)} km</span></div>`; vorigeK = k; }
+      if (k !== vorigeK) { const L = perMaand[k]; rijen += `<div style="position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:baseline;padding:${z(8)} ${z(6)} ${z(6)};margin-top:${vorigeK === null ? 0 : z(6)};background:var(--ha-card-background, var(--card-background-color, #1c1c1c));font-size:${z(12)};letter-spacing:.03em;text-transform:uppercase;color:var(--secondary-text-color)"><span>${maandNaam(s.getFullYear(), s.getMonth())}</span><span style="text-transform:none">${L.length} ${t('ritN', L.length)} · ${nl(kmS(L), 0)} ${du()}</span></div>`; vorigeK = k; }
       rijen += rij(x); n++;
     }
     const meer = zicht.length > F.toon ? `<div data-a="meer()" style="cursor:pointer;text-align:center;padding:${z(10)};margin-top:${z(4)};border-radius:${z(10)};border:1px solid rgba(127,127,127,0.25);color:var(--primary-text-color);font-size:${z(14)}">${t('meer')}</div>` : '';
     const wis = F.zoek ? `<span data-a="zoekWis()" style="cursor:pointer;text-transform:none;letter-spacing:normal;color:#6fc3ff;white-space:nowrap">${t('wissen')}</span>` : '';
     const lijstKop = `<div id="fklijstkop" style="flex:none;display:${mob && !F.zoek && !F.km ? 'none' : 'flex'};justify-content:space-between;gap:${z(8)};font-size:${z(12)};letter-spacing:.04em;text-transform:uppercase;color:var(--secondary-text-color);margin:${z(10)} ${z(4)} ${z(4)}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${F.zoek ? t('bij', zicht.length, esc(F.zoek.plek ? F.zoek.plek.naam : F.zoek.q)) : gefilterd ? t('rittenVan', zicht.length, F.acts.length) : t('rittenTel', F.acts.length)}</span>${wis}</div>`;
-    const filt = `<div id="fkfilter" style="flex:none;margin-top:${z(mob ? 2 : 14)}"><div style="display:flex;gap:${z(6)}"><input id="fkq" type="search" value="${esc(F.zoek ? F.zoek.q : '')}" placeholder="${esc(t('zoekPh'))}" enterkeyhint="search" autocomplete="off" style="flex:1;min-width:0;box-sizing:border-box;padding:${z(7)} ${z(12)};border-radius:${z(16)};border:1px solid rgba(127,127,127,0.3);background:rgba(127,127,127,0.12);color:var(--primary-text-color);font:inherit;font-size:${z(13)};outline:none">
+    const filt = `<div id="fkfilter" style="flex:none;margin-top:${z(mob ? 2 : 14)}"><div style="display:${toon('show_search') ? 'flex' : 'none'};gap:${z(6)}"><input id="fkq" type="search" value="${esc(F.zoek ? F.zoek.q : '')}" placeholder="${esc(t('zoekPh'))}" enterkeyhint="search" autocomplete="off" style="flex:1;min-width:0;box-sizing:border-box;padding:${z(7)} ${z(12)};border-radius:${z(16)};border:1px solid rgba(127,127,127,0.3);background:rgba(127,127,127,0.12);color:var(--primary-text-color);font:inherit;font-size:${z(13)};outline:none">
 <div data-a="zoekKnop()" style="cursor:pointer;display:flex;align-items:center;padding:0 ${z(14)};border-radius:${z(16)};background:#6fc3ff;color:#0d2233;font-size:${z(13)};font-weight:600">${t('zoek')}</div></div>
-<div id="fkkm" style="display:flex;gap:${z(6)};margin-top:${z(8)};flex-wrap:wrap">${F.kmHtml()}</div></div>`;
+<div id="fkkm" style="display:${F.filters().length ? 'flex' : 'none'};gap:${z(6)};margin-top:${z(toon('show_search') ? 8 : 0)};flex-wrap:wrap">${F.kmHtml()}</div></div>`;
     const lijst = `${filt}${lijstKop}<div id="fklijst" style="position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:${z(4)};-webkit-mask-image:linear-gradient(to bottom, #000 94%, transparent);mask-image:linear-gradient(to bottom, #000 94%, transparent)">${rijen || `<div style="padding:${z(14)} ${z(6)};color:var(--secondary-text-color);font-size:${z(13)}">${F.zoek && F.zoek.vak && F.zoek.klaar < F.zoek.totaal ? t('zoeken') : t('geenGevonden')}</div>`}${meer}<div style="height:${z(24)}"></div></div>`;
     const kol = 'display:flex;flex-direction:column;min-height:0;min-width:0';
     const kader = `background:var(--ha-card-background, var(--card-background-color, #1c1c1c));border-radius:var(--ha-card-border-radius, ${z(12)});border:var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, rgba(127,127,127,0.2)));box-shadow:var(--ha-card-box-shadow, none);box-sizing:border-box`;
     if (mob) {
-      const tabs = `<div id="fktabs" style="flex:none;display:flex;gap:${z(6)};margin:${z(10)} 0 ${z(8)}">${[['rit', warm ? t('warmte') : t('rit')], ['ritten', t('rittenTel', F.zoek || F.km ? zicht.length : F.acts.length)], ['totalen', t('totalen')]].map(([k, s]) => chipKnop(F.tab === k, s, `zetTab('${k}')`)).join('')}</div>`;
+      const tabs = `<div id="fktabs" style="flex:none;display:flex;gap:${z(6)};margin:${z(10)} 0 ${z(8)}">${[['rit', warm ? t('warmte') : t('rit')], ['ritten', t('rittenTel', F.zoek || F.km ? zicht.length : F.acts.length)], ['totalen', t('totalen')]].filter(([k]) => k !== 'totalen' || toon('show_totals')).map(([k, s]) => chipKnop(F.tab === k, s, `zetTab('${k}')`)).join('')}</div>`;
       const paneel = (k, inh, scroll) => `<div id="fkp_${k}" style="${kol};display:${F.tab === k ? 'flex' : 'none'};flex:1 1 auto;${scroll ? 'overflow-y:auto;overscroll-behavior:contain' : ''}">${inh}</div>`;
-      return `<div id="fkvak" style="height:${F.hoogte(true)};${kol};text-align:left">${F.kaart(mob, status, kop)}<div style="flex:1 1 0;${kol};${kader};padding:0 ${z(12)} ${z(6)};margin-top:${z(10)};min-height:${z(220)}">${tabs}<div style="flex:1 1 0;${kol}">${paneel('rit', `<div id="fkinfo">${info}</div>`, true)}${paneel('ritten', lijst)}${paneel('totalen', `<div id="fktot">${F.totalen()}</div>`, true)}</div></div></div>`;
+      return `<div id="fkvak" style="height:${F.hoogte(true)};${kol};text-align:left">${F.kaart(mob, status, kop)}<div style="flex:1 1 0;${kol};${kader};padding:0 ${z(12)} ${z(6)};margin-top:${z(10)};min-height:${z(220)}">${tabs}<div style="flex:1 1 0;${kol}">${paneel('rit', `<div id="fkinfo">${info}</div>`, true)}${paneel('ritten', lijst)}${toon('show_totals') ? paneel('totalen', `<div id="fktot">${F.totalen()}</div>`, true) : ''}</div></div></div>`;
     }
-    const rechts = `<div style="${kol};${kader};padding:${z(14)} ${z(12)} ${z(6)} ${z(16)};text-align:left"><div id="fktot" style="flex:none">${F.totalen()}</div>${lijst}</div>`;
+    const rechts = `<div style="${kol};${kader};padding:${z(14)} ${z(12)} ${z(6)} ${z(16)};text-align:left">${toon('show_totals') ? `<div id="fktot" style="flex:none">${F.totalen()}</div>` : ''}${lijst}</div>`;
     const links = `<div style="${kol}">${F.kaart(mob, status, kop, info)}</div>`;
-    return `<div id="fkvak" style="height:${F.hoogte(false)};display:grid;grid-template-columns:minmax(0,1fr) ${z(320)};grid-template-rows:minmax(0,1fr);gap:${z(14)}">${links}${rechts}</div>`;
+    return `<div id="fkvak" style="height:${F.hoogte(false)};display:grid;grid-template-columns:minmax(0,1fr) ${z(F.paneel())};grid-template-rows:minmax(0,1fr);gap:${z(14)}">${links}${rechts}</div>`;
   };
 
   return F;
@@ -688,10 +738,34 @@ class EbikeRidesCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error('Invalid configuration');
-    if (config.height != null && config.height !== 'auto' && !(parseInt(config.height, 10) > 0)) throw new Error('height must be a number of pixels or "auto"');
-    const oud = this._config;
+    const fout = m => { throw new Error(m); };
+    if (config.height != null && config.height !== 'auto' && !(parseInt(config.height, 10) > 0)) fout('height must be a number of pixels or "auto"');
+    for (const [k, L] of Object.entries(KEUZES)) if (config[k] != null && k !== 'map_style' && !L.includes(config[k])) fout(`${k} must be one of: ${L.join(', ')}`);
+    if (config.speed_bands != null) { const b = lijstNum(config.speed_bands); if (!b.length || b.some(x => !(x > 0)) || b.some((x, i) => i && x <= b[i - 1])) fout('speed_bands must be ascending numbers, e.g. [15, 22, 27]'); }
+    if (config.distance_filters != null && lijstNum(config.distance_filters).some(x => !(x > 0))) fout('distance_filters must be positive numbers, e.g. [10, 25, 50]');
+    if (config.speed_reference != null && !(+config.speed_reference > 0)) fout('speed_reference must be a positive number');
+    if (config.panel_width != null && !(+config.panel_width >= 200)) fout('panel_width must be at least 200');
+    if (config.min_distance != null && !(+config.min_distance >= 0)) fout('min_distance must be a number, e.g. 1');
+    if (config.default_distance_filter != null && !(+config.default_distance_filter >= 0)) fout('default_distance_filter must be a number, e.g. 25');
+    if (config.charts != null && lijstStr(config.charts).some(k => !GRAFIEKEN.includes(k))) fout(`charts may only contain: ${GRAFIEKEN.join(', ')}`);
+    if (config.map_style != null && !KEUZES.map_style.includes(config.map_style) && !/^(https?:\/\/|\/)/.test(config.map_style)) fout('map_style must be auto, openfreemap or the URL of a MapLibre style');
+    const F = this.F, oud = this._config, o = oud || {};
     this._config = {...config};
-    if (oud && this.F.hass) { this.F.hPx = 0; this.F.verf(); }
+    // Standaardweergave: bij de eerste configuratie, en opnieuw als die instelling verandert.
+    const nieuw = k => !oud || config[k] !== o[k];
+    if (nieuw('default_view')) { F.modus = MODI[config.default_view] || 'rit'; F.refit = true; F.heatFit = null; }
+    if (nieuw('default_period')) F.periode = PERIODES[config.default_period] || 'maand';
+    if (nieuw('heatmap_period')) { F.heatP = WARMTE[config.heatmap_period] || '30'; F.heatGetekend = null; F.heatFit = null; }
+    if (nieuw('default_chart')) F.grafiek = config.default_chart || 'speed';
+    if (nieuw('default_distance_filter') || nieuw('distance_filters')) F.km = +config.default_distance_filter || 0;
+    if (nieuw('min_distance') || nieuw('units')) F.filterMin();
+    if (oud && F.hass) {
+      if (config.language !== o.language) { const h = F.hass, taal = ((h.locale && h.locale.language) || h.language || 'en').toLowerCase(); F.taal = config.language || (taal.startsWith('nl') ? 'nl' : 'en'); }
+      F.hPx = 0; F.refit = true; F.heatGetekend = null; F.zoekGetekend = null;
+      F.verf(); F.teken();
+      if (F.modus === 'warmte') F.warmteLaad();
+      if (nieuw('map_style') && F.map) F.stijl().then(st => { if (!F.map) return; F.geenFit = true; F.map.setStyle(st, {diff: false}); if (!F.isHa && F.stijlKeuze() === 'auto') F.herstelKaart(); });
+    }
   }
 
   set hass(h) {
@@ -739,16 +813,43 @@ class EbikeRidesCard extends HTMLElement {
   getGridOptions() { return {columns: 'full', min_columns: 6, rows: 'auto'}; }
 }
 
-const EDITOR_LABELS = {
-  nl: {entity: 'Sensor die bij een nieuwe rit verandert (optioneel)', height: 'Hoogte in pixels (leeg = schermvullend)', search_countries: 'Landen voor plaatszoeken, bijv. nl,be,de', language: 'Taal'},
-  en: {entity: 'Sensor that changes on a new ride (optional)', height: 'Height in pixels (empty = fill screen)', search_countries: 'Countries for place search, e.g. nl,be,de', language: 'Language'},
+const EDITOR_TEKST = {
+  nl: {
+    entity: 'Sensor die bij een nieuwe rit verandert (optioneel)', height: 'Hoogte in pixels (leeg = schermvullend)', search_countries: 'Landen voor plaatszoeken, bijv. nl,be,de', language: 'Taal',
+    g_snelheid: 'Snelheid en eenheden', units: 'Eenheden', speed_bands: 'Snelheidsgrenzen, bijv. 15, 22, 27 (leeg = standaard)', speed_colors: 'Kleuren per band, bijv. #5b8def, #7fb38f, #d8b45a, #d98e4a (leeg = standaard)', speed_reference: 'Stippellijn in de snelheidsgrafiek',
+    g_openen: 'Bij openen', default_view: 'Weergave', default_period: 'Totalen', heatmap_period: 'Periode warmtekaart', default_chart: 'Grafiek',
+    g_onderdelen: 'Onderdelen', show_totals: 'Totalen en records tonen', show_search: 'Zoeken op plaats tonen', show_chart: 'Grafiek tonen', charts: 'Grafieken, bijv. speed, power, cadence (leeg = alle)', show_heatmap: 'Warmtekaart tonen', show_header: 'Blok met de rit op de kaart tonen', show_battery: 'Accu tonen', distance_filters: 'Afstandsfilters, bijv. 10, 25, 50 (leeg = geen)', default_distance_filter: 'Afstandsfilter bij openen (leeg = alle)', min_distance: 'Kortere ritten overal weglaten (afstand)',
+    g_indeling: 'Indeling en kaart', layout: 'Indeling', panel_width: 'Breedte rechterpaneel (px)', map_style: 'Kaart: auto, openfreemap of een stijl-URL',
+    o: {metric: 'Metrisch (km, km/u)', imperial: 'Imperiaal (mi, mph)', ride: 'Rit', heatmap: 'Warmtekaart', week: 'Week', month: 'Maand', year: 'Jaar', records: 'Records', '30d': '30 dagen', all: 'Alles', speed: 'Snelheid', power: 'Vermogen', cadence: 'Trapfrequentie', auto: 'Automatisch (naar breedte)', wide: 'Breed (kaart en paneel naast elkaar)', compact: 'Smal (tabbladen onder de kaart)', nl: 'Nederlands', en: 'English'},
+  },
+  en: {
+    entity: 'Sensor that changes on a new ride (optional)', height: 'Height in pixels (empty = fill screen)', search_countries: 'Countries for place search, e.g. nl,be,de', language: 'Language',
+    g_snelheid: 'Speed and units', units: 'Units', speed_bands: 'Speed band limits, e.g. 15, 22, 27 (empty = default)', speed_colors: 'Colour per band, e.g. #5b8def, #7fb38f, #d8b45a, #d98e4a (empty = default)', speed_reference: 'Dashed line in the speed chart',
+    g_openen: 'On open', default_view: 'View', default_period: 'Totals', heatmap_period: 'Heatmap period', default_chart: 'Chart',
+    g_onderdelen: 'Sections', show_totals: 'Show totals and records', show_search: 'Show place search', show_chart: 'Show chart', charts: 'Charts, e.g. speed, power, cadence (empty = all)', show_heatmap: 'Show heatmap', show_header: 'Show ride box on the map', show_battery: 'Show battery', distance_filters: 'Distance filters, e.g. 10, 25, 50 (empty = none)', default_distance_filter: 'Distance filter on open (empty = all)', min_distance: 'Leave out shorter rides everywhere (distance)',
+    g_indeling: 'Layout and map', layout: 'Layout', panel_width: 'Side panel width (px)', map_style: 'Map: auto, openfreemap or a style URL',
+    o: {metric: 'Metric (km, km/h)', imperial: 'Imperial (mi, mph)', ride: 'Ride', heatmap: 'Heatmap', week: 'Week', month: 'Month', year: 'Year', records: 'Records', '30d': '30 days', all: 'All', speed: 'Speed', power: 'Power', cadence: 'Cadence', auto: 'Automatic (by width)', wide: 'Wide (map and panel side by side)', compact: 'Compact (tabs under the map)', nl: 'Nederlands', en: 'English'},
+  },
 };
-const EDITOR_SCHEMA = [
-  {name: 'entity', selector: {entity: {domain: 'sensor'}}},
-  {name: 'height', selector: {number: {min: 300, max: 3000, step: 10, mode: 'box', unit_of_measurement: 'px'}}},
-  {name: 'search_countries', selector: {text: {}}},
-  {name: 'language', selector: {select: {mode: 'dropdown', options: [{value: 'nl', label: 'Nederlands'}, {value: 'en', label: 'English'}]}}},
-];
+// Wat de editor toont als een optie niet is ingesteld; gelijk aan het gedrag van de card.
+const EDITOR_STANDAARD = {units: 'metric', default_view: 'ride', default_period: 'month', heatmap_period: '30d', default_chart: 'speed', layout: 'auto', show_totals: true, show_search: true, show_chart: true, show_heatmap: true, show_header: true, show_battery: true, distance_filters: '10, 25, 50', charts: 'speed, power, cadence', map_style: 'auto'};
+const EDITOR_LIJSTEN = ['speed_bands', 'speed_colors', 'distance_filters', 'charts'];
+const editorSchema = T => {
+  const keuze = k => ({name: k, selector: {select: {mode: 'dropdown', options: KEUZES[k].map(v => ({value: v, label: T.o[v] || v}))}}});
+  const getal = (k, max, step = 1) => ({name: k, selector: {number: {min: 0, max, step, mode: 'box'}}});
+  const groep = (naam, schema) => ({type: 'expandable', name: naam, title: T[naam], flatten: true, schema});
+  return [
+    {name: 'entity', selector: {entity: {domain: 'sensor'}}},
+    {name: 'height', selector: {number: {min: 300, max: 3000, step: 10, mode: 'box', unit_of_measurement: 'px'}}},
+    {name: 'search_countries', selector: {text: {}}},
+    keuze('language'),
+    groep('g_snelheid', [keuze('units'), {name: 'speed_bands', selector: {text: {}}}, {name: 'speed_colors', selector: {text: {}}}, {name: 'speed_reference', selector: {number: {min: 1, max: 100, step: 1, mode: 'box'}}}]),
+    groep('g_openen', [keuze('default_view'), keuze('default_period'), keuze('heatmap_period'), keuze('default_chart')]),
+    groep('g_onderdelen', ['show_header', 'show_heatmap', 'show_totals', 'show_search', 'show_chart', 'show_battery'].map(k => ({name: k, selector: {boolean: {}}})).concat([
+      {name: 'charts', selector: {text: {}}}, {name: 'distance_filters', selector: {text: {}}}, getal('default_distance_filter', 1000), getal('min_distance', 100, 0.1)])),
+    groep('g_indeling', [keuze('layout'), {name: 'panel_width', selector: {number: {min: 200, max: 800, step: 10, mode: 'box', unit_of_measurement: 'px'}}}, {name: 'map_style', selector: {text: {}}}]),
+  ];
+};
 
 class EbikeRidesCardEditor extends HTMLElement {
   setConfig(c) { this._c = {...c}; this._teken(); }
@@ -756,18 +857,28 @@ class EbikeRidesCardEditor extends HTMLElement {
   _teken() {
     if (!this._h || !this._c) return;
     if (!this._f) {
-      const taal = ((this._h.locale && this._h.locale.language) || this._h.language || 'en').startsWith('nl') ? 'nl' : 'en';
+      const T = EDITOR_TEKST[((this._h.locale && this._h.locale.language) || this._h.language || 'en').startsWith('nl') ? 'nl' : 'en'];
       this._f = document.createElement('ha-form');
-      this._f.computeLabel = s => EDITOR_LABELS[taal][s.name] || s.name;
+      this._f.computeLabel = s => T[s.name] || s.title || s.name;
+      this._f.schema = editorSchema(T);
       this._f.addEventListener('value-changed', e => {
         const c = {...e.detail.value};
-        for (const k of Object.keys(c)) if (c[k] === '' || c[k] == null) delete c[k];
+        for (const k of EDITOR_LIJSTEN) if (typeof c[k] === 'string') {
+          const L = k === 'speed_colors' ? lijstStr(c[k]) : lijstNum(c[k]);
+          if (k === 'distance_filters') c[k] = c[k].trim() === EDITOR_STANDAARD.distance_filters ? undefined : L;
+          else if (k === 'charts') c[k] = L.length && L.join(', ') !== EDITOR_STANDAARD.charts ? L : undefined;
+          else c[k] = L.length ? L : undefined;
+        }
+        // Waarden gelijk aan de standaard niet opslaan, zodat de YAML kort blijft.
+        for (const k of Object.keys(c)) if (c[k] === '' || c[k] == null || (k !== 'distance_filters' && c[k] === EDITOR_STANDAARD[k]) || ((k === 'min_distance' || k === 'default_distance_filter') && !c[k])) delete c[k];
         this._c = c;
         this.dispatchEvent(new CustomEvent('config-changed', {detail: {config: c}, bubbles: true, composed: true}));
       });
       this.appendChild(this._f);
     }
-    this._f.hass = this._h; this._f.data = this._c; this._f.schema = EDITOR_SCHEMA;
+    const d = {...EDITOR_STANDAARD, ...this._c};
+    for (const k of EDITOR_LIJSTEN) if (Array.isArray(d[k])) d[k] = d[k].join(', ');
+    this._f.hass = this._h; this._f.data = d;
   }
 }
 

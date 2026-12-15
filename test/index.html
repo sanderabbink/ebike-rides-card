@@ -42,6 +42,6 @@ const hass = {
   },
 };
 const c = document.getElementById('c');
-c.setConfig({entity: 'sensor.test_aantal_ritten_totaal', search_countries: 'nl,be,de', ...(params.get('height') ? {height: +params.get('height')} : {})});
+c.setConfig({entity: 'sensor.test_aantal_ritten_totaal', search_countries: 'nl,be,de', ...(params.get('height') ? {height: +params.get('height')} : {}), ...JSON.parse(params.get('cfg') || '{}')});
 c.hass = hass;
 </script></body></html>

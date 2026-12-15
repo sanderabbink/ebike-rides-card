@@ -51,12 +51,72 @@ type: custom:ebike-rides-card
 entity: sensor.performance_line_total_rides
 ```
 
+### General
+
 | Option | Default | Description |
 | --- | --- | --- |
 | `entity` | – | Optional. A sensor that changes when a new ride arrives, such as the integration's total rides counter. The card then reloads its rides right away. Without it, rides are reloaded when you return to the page after 15 minutes. |
 | `height` | fill screen | Height in pixels on wide screens. By default the card fills the rest of the screen. |
 | `search_countries` | your HA country | Comma-separated country codes for place search, e.g. `nl,be,de`. |
 | `language` | your HA language | `nl` or `en`. |
+
+### Speed and units
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `units` | `metric` | `metric` (km, km/h, m) or `imperial` (mi, mph, ft). |
+| `speed_bands` | `[15, 22, 27]` (`[9, 14, 17]` in mph) | Upper limits of the speed colours, in your units. Three limits give four colours. For a speed pedelec, try `[25, 35, 42]`. |
+| `speed_colors` | blue, green, yellow, orange | One colour per band (one more than the number of limits), e.g. `["#5b8def", "#7fb38f", "#d8b45a", "#d98e4a"]`. |
+| `speed_reference` | `25` (`16` in mph) | Dashed line in the speed chart. |
+
+### On open
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `default_view` | `ride` | `ride` or `heatmap`. |
+| `default_period` | `month` | Totals shown first: `week`, `month`, `year` or `records`. |
+| `heatmap_period` | `30d` | `30d`, `year` or `all`. |
+| `default_chart` | `speed` | `speed`, `power` or `cadence`. |
+| `default_distance_filter` | – | Start with a distance filter on, e.g. `25`, in your units. |
+
+### Sections
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `show_header` | `true` | The box with the current ride in the top left of the map. |
+| `show_heatmap` | `true` | The heatmap button. |
+| `show_totals` | `true` | Totals and records. |
+| `show_search` | `true` | Place search. |
+| `show_chart` | `true` | Speed, power and cadence chart. |
+| `charts` | all | Which charts to offer, e.g. `[speed]` if your bike has no power data. |
+| `show_battery` | `true` | Battery use per ride. |
+| `distance_filters` | `[10, 25, 50]` | Distance filter buttons, in your units. `[]` hides them. |
+| `min_distance` | – | Leave out rides shorter than this everywhere (list, totals, records, maps), e.g. `1`. |
+
+### Layout and map
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `layout` | `auto` | `auto` picks by card width, `wide` always shows map and side panel next to each other, `compact` always shows tabs under the map. |
+| `panel_width` | `320` | Width of the side panel in the wide layout, in pixels. |
+| `map_style` | `auto` | `auto` uses Home Assistant's own map and falls back to OpenFreeMap, `openfreemap` always uses OpenFreeMap, or give the URL of any MapLibre style. |
+
+All options are also available in the visual editor.
+
+### Example
+
+```yaml
+type: custom:ebike-rides-card
+entity: sensor.performance_line_total_rides
+speed_bands: [25, 35, 42]
+speed_reference: 45
+default_view: heatmap
+heatmap_period: year
+show_battery: false
+distance_filters: [25, 50, 100]
+min_distance: 1
+charts: [speed, cadence]
+```
 
 The card spans the full width in a sections view. Use the CSS variable `--ebike-rides-scale` (e.g. through card-mod or your theme) to scale all text and spacing.
 
@@ -75,7 +135,7 @@ The card spans the full width in a sections view. Use the CSS variable `--ebike-
 python3 -m http.server 8765
 ```
 
-Then open <http://localhost:8765/test/>. Add `?lang=en` for English or `?geenintegratie` to see the message for a missing integration.
+Then open <http://localhost:8765/test/>. Add `?lang=en` for English, `?geenintegratie` to see the message for a missing integration, or `?cfg={"units":"imperial"}` to try options.
 
 ## License
 
