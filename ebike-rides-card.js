@@ -2,7 +2,7 @@
  * eBike Rides Card – kaart, warmtekaart, rittenlijst en totalen voor de Bosch eBike-integratie
  * (https://github.com/Xunil99/ha-bosch-ebike).
  */
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 
 // Gedeeld tussen alle kaarten op de pagina: opgehaalde routes en zoekresultaten.
 const GEDEELD = window.__ebikeRidesCache || (window.__ebikeRidesCache = {tracks: {}, sporen: new Map(), geo: {}});
@@ -854,8 +854,22 @@ const editorSchema = T => {
   ];
 };
 
+const lijstEditor = (k, v) => (k === 'speed_colors' ? lijstStr(v) : lijstNum(v));
+const vast = o => (Array.isArray(o) ? '[' + o.map(vast).join(',') + ']' : o && typeof o === 'object' ? '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + vast(o[k])).join(',') + '}' : JSON.stringify(o));
+const zelfdeLijst = (a, b) => a.length === b.length && a.every((x, i) => String(x) === String(b[i]));
+const lijstGeldig = (k, L) => {
+  if (k === 'speed_colors') return true;
+  if (L.some(x => !(x > 0))) return false;
+  return k !== 'speed_bands' || L.every((x, i) => !i || x > L[i - 1]);
+};
+
 class EbikeRidesCardEditor extends HTMLElement {
-  setConfig(c) { this._c = {...c}; this._teken(); }
+  constructor() { super(); this._ruw = {}; this._echo = []; }
+  setConfig(c) {
+    // Stuurt HA terug wat deze editor net doorgaf, dan blijft de getypte tekst staan; komt de wijziging van elders (YAML), dan niet.
+    if (!this._echo.includes(vast(c))) this._ruw = {};
+    this._c = {...c}; this._teken();
+  }
   set hass(h) { this._h = h; this._teken(); }
   _teken() {
     if (!this._h || !this._c) return;
@@ -867,20 +881,28 @@ class EbikeRidesCardEditor extends HTMLElement {
       this._f.addEventListener('value-changed', e => {
         const c = {...e.detail.value};
         for (const k of EDITOR_LIJSTEN) if (typeof c[k] === 'string') {
-          const L = k === 'speed_colors' ? lijstStr(c[k]) : lijstNum(c[k]);
-          if (k === 'distance_filters') c[k] = c[k].trim() === EDITOR_STANDAARD.distance_filters ? undefined : L;
+          // Wat er getypt is blijft in het veld staan; anders verdwijnt een komma zodra je die typt.
+          this._ruw[k] = c[k];
+          const L = lijstEditor(k, c[k]);
+          // Halve invoer (bijv. grenzen die nog niet oplopen) nog niet doorgeven: dan blijft de vorige waarde gelden.
+          if (!lijstGeldig(k, L)) return;
+          if (k === 'distance_filters') c[k] = zelfdeLijst(L, lijstNum(EDITOR_STANDAARD.distance_filters)) ? undefined : L;
           else c[k] = L.length ? L : undefined;
         }
         if (Array.isArray(c.charts)) { const L = geldigeGrafieken(c.charts); c.charts = L.length === GRAFIEKEN.length ? undefined : GRAFIEKEN.filter(k => L.includes(k)); }
         // Waarden gelijk aan de standaard niet opslaan, zodat de YAML kort blijft.
         for (const k of Object.keys(c)) if (c[k] === '' || c[k] == null || (k !== 'distance_filters' && c[k] === EDITOR_STANDAARD[k]) || ((k === 'min_distance' || k === 'default_distance_filter') && !c[k])) delete c[k];
         this._c = c;
+        this._echo.push(vast(c)); if (this._echo.length > 30) this._echo.shift();
         this.dispatchEvent(new CustomEvent('config-changed', {detail: {config: c}, bubbles: true, composed: true}));
       });
       this.appendChild(this._f);
     }
     const d = {...EDITOR_STANDAARD, ...this._c};
-    for (const k of EDITOR_LIJSTEN) if (Array.isArray(d[k])) d[k] = d[k].join(', ');
+    for (const k of EDITOR_LIJSTEN) {
+      if (Array.isArray(d[k])) d[k] = d[k].join(', ');
+      if (this._ruw[k] != null) d[k] = this._ruw[k];
+    }
     d.charts = geldigeGrafieken(d.charts);
     this._f.hass = this._h; this._f.data = d;
   }
