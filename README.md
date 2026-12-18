@@ -2,7 +2,11 @@
 
 A Home Assistant dashboard card for your Bosch eBike rides: a map with your route coloured by speed, a heatmap of everywhere you have ridden, a searchable ride list, weekly/monthly/yearly totals and personal records.
 
-![eBike Rides Card with sample rides](docs/screenshot.jpg)
+![eBike Rides Card: a Home Assistant dashboard with a ride on the map coloured by speed, the ride list and monthly totals, and the same card on a phone with the heatmap of all rides](https://raw.githubusercontent.com/sanderabbink/ebike-rides-card/main/docs/hero.jpg)
+
+[![Try it](https://img.shields.io/badge/try-the%20playground-4fbf8a?logo=homeassistant&logoColor=white)](https://sanderabbink.github.io/ebike-rides-card/)
+
+🧪 **Try it without installing:** the [playground](https://sanderabbink.github.io/ebike-rides-card/) runs the real card with over a year of sample rides, in a browser window and on a phone. Change the options, click a ride, open the heatmap or search a place, and copy the YAML.
 
 > **Requires the [Bosch eBike integration (ha-bosch-ebike)](https://github.com/Xunil99/ha-bosch-ebike).** The card reads all rides and routes from that integration's websocket API (`bosch_ebike/list_activities` and `bosch_ebike/get_track`). Without it the card has nothing to show.
 
@@ -136,6 +140,8 @@ python3 -m http.server 8765
 ```
 
 Then open <http://localhost:8765/test/>. Add `?lang=en` for English, `?geenintegratie` to see the message for a missing integration, or `?cfg={"units":"imperial"}` to try options.
+
+The playground lives in `docs/demo/` and is published to GitHub Pages by the *Playground* workflow, which adds the card itself. Its sample rides (`ritten.json`) follow real cycle paths around Utrecht, made with `docs/demo/tools/maak_ritten.py`; everything else about them is made up. The picture at the top is made from the playground with `docs/mockup/hero.html` (see `docs/mockup/README.md`).
 
 ## License
 

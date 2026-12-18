@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<!--
+  Playground for the eBike Rides Card, in the style of the mockup (docs/hero.jpg): a dashboard in a browser
+  window and on a phone (dashboard.html), both with the real card. The buttons here are the card options;
+  the YAML below can be pasted into Home Assistant as it is.
+  Published on GitHub Pages by .github/workflows/pages.yml (which adds the card).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eBike Rides Card – playground</title>
+<meta name="description" content="Try the eBike Rides Card for Home Assistant: every option, with sample rides.">
+<link rel="icon" href="icon.svg">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: Roboto, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #fff;
+    background:
+      radial-gradient(900px 500px at 85% 10%, rgba(79,191,138,.26), transparent 60%),
+      radial-gradient(700px 500px at 0% 100%, rgba(91,141,239,.2), transparent 60%),
+      linear-gradient(135deg, #162a2c 0%, #1b2d42 55%, #23304b 100%) fixed;
+  }
+  /* The ride from the mockup, fixed on the background. */
+  svg.weg { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+  .pagina { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 48px; max-width: 1440px; margin: 0 auto; padding: 40px 40px 60px; }
+  .merk { display: flex; align-items: center; gap: 14px; }
+  .merk img { width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .merk span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #a9d6c4; flex: 1; }
+  h1 { font-size: 40px; line-height: 1.05; margin: 22px 0 0; letter-spacing: -.01em; }
+  h1 em { font-style: normal; color: #7fdcae; }
+  p.sub { font-size: 15px; line-height: 1.5; color: #d4dcee; margin: 12px 0 0; }
+  a { color: #7fdcae; }
+  .groep { margin-top: 20px; }
+  .groep h2 { font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: #a9d6c4; margin: 0 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #e7ecf7; transition: background .15s, border-color .15s; }
+  .chips button:hover { background: rgba(255,255,255,.14); }
+  .chips button.aan { background: rgba(127,220,174,.24); border-color: #7fdcae; color: #fff; }
+  .chips .kleur { display: inline-block; width: 22px; height: 6px; border-radius: 3px; margin-right: 7px; vertical-align: middle;
+    background: linear-gradient(90deg, var(--k)); }
+  .taal { display: flex; gap: 4px; }
+  .taal button { font: inherit; font-size: 12px; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+    background: none; border: 1px solid rgba(255,255,255,.18); color: #a9d6c4; }
+  .taal button.aan { background: rgba(127,220,174,.24); border-color: #7fdcae; color: #fff; }
+  .schuif { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: #d4dcee; }
+  .schuif input { flex: 1; accent-color: #7fdcae; }
+  .schuif b { font-weight: 500; min-width: 74px; text-align: right; color: #fff; }
+  .verborgen { display: none !important; }
+  .yaml { margin-top: 22px; border-radius: 12px; background: rgba(10,16,30,.45); border: 1px solid rgba(255,255,255,.1); overflow: hidden; }
+  .yaml .kop { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,.08);
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #a9d6c4; }
+  .yaml button { font: inherit; font-size: 12px; letter-spacing: 0; text-transform: none; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    background: #7fdcae; border: 0; color: #12302a; font-weight: 500; }
+  .yaml pre { margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-all; font-size: 12.5px; line-height: 1.55; color: #e7ecf7; }
+  .noot { font-size: 12px; color: #a9d6c4; margin-top: 18px; line-height: 1.55; }
+
+  .podium { position: sticky; top: 40px; height: calc(100vh - 80px); min-height: 640px; max-height: 860px; }
+  .scherm { position: absolute; right: 0; top: 0; width: 100%; max-width: 900px; aspect-ratio: 1100 / 760; border-radius: 14px; overflow: hidden;
+    background: #111; box-shadow: 0 30px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08); }
+  .balk { height: 30px; background: #22262d; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+  .balk i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+  .balk i:nth-child(2) { background: #febc2e; } .balk i:nth-child(3) { background: #28c840; }
+  .balk span { margin-left: 14px; font-size: 11px; color: #9aa3b2; }
+  .scherm iframe { border: 0; width: 1100px; height: 730px; transform-origin: 0 0; display: block; }
+  .telefoon { position: absolute; left: 0; bottom: 0; width: 240px; height: 480px; border-radius: 36px; padding: 9px;
+    background: #0b0f17; box-shadow: 0 30px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.12); }
+  .telefoon .glas { width: 100%; height: 100%; border-radius: 28px; overflow: hidden; background: #111; position: relative; }
+  .telefoon .glas::before { content: ""; position: absolute; top: 7px; left: 50%; width: 64px; height: 18px; margin-left: -32px;
+    border-radius: 10px; background: #0b0f17; z-index: 2; }
+  .telefoon iframe { border: 0; width: 375px; height: 722px; transform: scale(.592); transform-origin: 0 0; display: block; }
+  .bijschrift { position: absolute; left: 260px; bottom: 6px; font-size: 12px; color: #a9d6c4; max-width: 280px; line-height: 1.5; }
+
+  @media (max-width: 1100px) {
+    .pagina { grid-template-columns: 1fr; padding: 24px 18px 40px; gap: 28px; }
+    /* Title first, then the screens, then the buttons. */
+    section.links { display: contents; }
+    .intro { order: 0; } .podium { order: 1; } .bediening { order: 2; }
+    .podium { position: relative; top: auto; height: auto; min-height: 0; max-height: none; }
+    .scherm { position: relative; margin: 0 auto; }
+    .telefoon { position: relative; left: auto; bottom: auto; margin: 24px auto 0; }
+    .bijschrift { position: static; text-align: center; margin: 10px auto 0; }
+  }
+  /* On a real phone: only the phone, the browser window is too small to read. */
+  @media (max-width: 600px) {
+    h1 { font-size: 32px; }
+    .scherm { display: none; }
+    .telefoon { width: min(300px, 86vw); height: calc(min(300px, 86vw) * 2); }
+  }
+</style>
+</head>
+<body>
+<svg class="weg" viewBox="0 0 1280 640" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M-40 600 C 180 520, 320 610, 520 520 S 860 380, 1320 470" fill="none" stroke="rgba(127,220,174,.08)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M-40 600 C 180 520, 320 610, 520 520 S 860 380, 1320 470" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2" stroke-dasharray="2 10" stroke-linecap="round"/>
+</svg>
+<div class="pagina">
+  <section class="links">
+    <div class="intro"><div class="merk"><img src="icon.svg" alt=""><span>Home Assistant · Playground</span>
+      <div class="taal"><button data-taal="nl">NL</button><button data-taal="en">EN</button></div></div>
+    <h1 data-h="titel"></h1>
+    <p class="sub"><span data-t="sub"></span> <a href="https://github.com/sanderabbink/ebike-rides-card" data-t="github"></a></p></div>
+    <div class="bediening">
+
+    <div class="groep"><h2 data-t="kop_view"></h2><div class="chips" id="default_view"></div></div>
+    <div class="groep" id="rij_heatmap_period"><h2 data-t="kop_heat"></h2><div class="chips" id="heatmap_period"></div></div>
+    <div class="groep"><h2 data-t="kop_period"></h2><div class="chips" id="default_period"></div></div>
+    <div class="groep"><h2 data-t="kop_chart"></h2><div class="chips" id="default_chart"></div></div>
+    <div class="groep"><h2 data-t="kop_units"></h2><div class="chips" id="units"></div></div>
+    <div class="groep"><h2 data-t="kop_bands"></h2><div class="chips" id="bands"></div></div>
+    <div class="groep"><h2 data-t="kop_filter"></h2><div class="chips" id="default_distance_filter"></div></div>
+    <div class="groep"><h2 data-t="kop_show"></h2><div class="chips" id="tonen"></div></div>
+    <div class="groep"><h2 data-t="kop_layout"></h2><div class="chips" id="layout"></div>
+      <label class="schuif" id="rij_panel_width"><span data-t="paneel"></span><input type="range" id="panel_width" min="260" max="480" step="10"><b id="panel_width_w"></b></label></div>
+    <div class="groep"><h2 data-t="kop_thema"></h2><div class="chips" id="thema"></div></div>
+    <div class="groep"><h2 data-t="kop_maat"></h2>
+      <label class="schuif"><span data-t="breedte"></span><input type="range" id="breed" min="360" max="1100" step="10"><b id="breed_w"></b></label></div>
+
+    <div class="yaml"><div class="kop"><span data-t="kop_yaml"></span><button id="kopieer" data-t="kopieer"></button></div><pre id="yaml"></pre></div>
+    <p class="noot" data-t="uitleg"></p>
+    </div>
+  </section>
+
+  <section class="podium">
+    <div class="scherm" id="scherm"><div class="balk"><i></i><i></i><i></i><span>Home Assistant · Dashboard</span></div>
+      <iframe id="groot" src="dashboard.html" title="Dashboard in a browser"></iframe></div>
+    <div class="telefoon"><div class="glas"><iframe id="klein" src="dashboard.html?telefoon=1" title="Dashboard on a phone"></iframe></div></div>
+    <p class="bijschrift" data-t="bijschrift"></p>
+  </section>
+</div>
+
+<script>
+  const TEKST = {
+    nl: {
+      titel: "Al je ritten <em>op de kaart.</em>",
+      sub: "Beide schermen draaien de echte kaart met ruim een jaar aan voorbeeldritten rond Utrecht. Kies hieronder de opties en klik op de kaart zelf: een rit, de warmtekaart, de grafiek of zoek een plaats.",
+      github: "Installeren via GitHub",
+      kop_view: "Openen met", rit: "🚲 Laatste rit", warmte: "🔥 Warmtekaart",
+      kop_heat: "Periode van de warmtekaart", h30: "30 dagen", hjaar: "Dit jaar", halles: "Alles",
+      kop_period: "Totalen", week: "Week", maand: "Maand", jaar: "Jaar", records: "🏆 Records",
+      kop_chart: "Grafiek", speed: "Snelheid", power: "Vermogen", cadence: "Cadans",
+      kop_units: "Eenheden", metric: "km · km/h", imperial: "mi · mph",
+      kop_bands: "Snelheidskleuren", b_std: "Standaard", b_s: "Speed pedelec", b_warm: "Warm",
+      kop_filter: "Afstandsfilter bij openen", geen: "Geen",
+      kop_show: "Onderdelen", show_header: "Kopvak", show_heatmap: "Warmtekaartknop", show_totals: "Totalen", show_search: "Zoeken",
+      show_chart: "Grafiek", show_battery: "Accu",
+      kop_layout: "Indeling", auto: "Automatisch", wide: "Breed", compact: "Compact", paneel: "Paneel",
+      kop_thema: "Thema", donker: "🌙 Donker", licht: "☀️ Licht",
+      kop_maat: "Maat", breedte: "Breedte", volle: "vol",
+      kop_yaml: "Kaart-YAML", kopieer: "Kopieer", gekopieerd: "Gekopieerd ✓",
+      bijschrift: "De telefoon volgt dezelfde instellingen. Op een smal scherm staan de onderdelen in tabbladen onder de kaart.",
+      uitleg: "De routes volgen echte fietspaden rond Utrecht (OpenStreetMap); tijden, snelheden, vermogen en accuverbruik zijn verzonnen. Er wordt niets verstuurd, behalve een zoekopdracht naar OpenStreetMap als je een plaats zoekt. In Home Assistant komen je ritten van de integratie ha-bosch-ebike.",
+    },
+    en: {
+      titel: "Every ride <em>on the map.</em>",
+      sub: "Both screens run the real card with over a year of sample rides around Utrecht. Pick the options below and click the card itself: a ride, the heatmap, the chart, or search for a place.",
+      github: "Install from GitHub",
+      kop_view: "Open with", rit: "🚲 Latest ride", warmte: "🔥 Heatmap",
+      kop_heat: "Heatmap period", h30: "30 days", hjaar: "This year", halles: "All",
+      kop_period: "Totals", week: "Week", maand: "Month", jaar: "Year", records: "🏆 Records",
+      kop_chart: "Chart", speed: "Speed", power: "Power", cadence: "Cadence",
+      kop_units: "Units", metric: "km · km/h", imperial: "mi · mph",
+      kop_bands: "Speed colours", b_std: "Default", b_s: "Speed pedelec", b_warm: "Warm",
+      kop_filter: "Distance filter on open", geen: "None",
+      kop_show: "Sections", show_header: "Header box", show_heatmap: "Heatmap button", show_totals: "Totals", show_search: "Search",
+      show_chart: "Chart", show_battery: "Battery",
+      kop_layout: "Layout", auto: "Automatic", wide: "Wide", compact: "Compact", paneel: "Panel",
+      kop_thema: "Theme", donker: "🌙 Dark", licht: "☀️ Light",
+      kop_maat: "Size", breedte: "Width", volle: "full",
+      kop_yaml: "Card YAML", kopieer: "Copy", gekopieerd: "Copied ✓",
+      bijschrift: "The phone follows the same settings. On a narrow screen the sections sit in tabs under the map.",
+      uitleg: "The routes follow real cycle paths around Utrecht (OpenStreetMap); times, speeds, power and battery use are made up. Nothing is sent anywhere, except a search to OpenStreetMap when you look up a place. In Home Assistant your rides come from the ha-bosch-ebike integration.",
+    },
+  };
+  // Speed colour presets: [key, speed_bands per unit, speed_colors].
+  const BANDEN = {
+    std: { metric: null, imperial: null, colors: null, toon: ["#5b8def", "#7fb38f", "#d8b45a", "#d98e4a"] },
+    s: { metric: [25, 35, 42], imperial: [16, 22, 26], colors: null, toon: ["#5b8def", "#7fb38f", "#d8b45a", "#d98e4a"] },
+    warm: { metric: null, imperial: null, colors: ["#ffe08a", "#ffb347", "#ff7a3d", "#e0434b"], toon: ["#ffe08a", "#ffb347", "#ff7a3d", "#e0434b"] },
+  };
+  // Choices per group: [value, text key].
+  const KEUZES = {
+    default_view: [["ride", "rit"], ["heatmap", "warmte"]],
+    heatmap_period: [["30d", "h30"], ["year", "hjaar"], ["all", "halles"]],
+    default_period: [["week", "week"], ["month", "maand"], ["year", "jaar"], ["records", "records"]],
+    default_chart: [["speed", "speed"], ["power", "power"], ["cadence", "cadence"]],
+    units: [["metric", "metric"], ["imperial", "imperial"]],
+    bands: [["std", "b_std"], ["s", "b_s"], ["warm", "b_warm"]],
+    default_distance_filter: [[0, "geen"], [10, null], [25, null], [50, null]],
+    layout: [["auto", "auto"], ["wide", "wide"], ["compact", "compact"]],
+    thema: [["donker", "donker"], ["licht", "licht"]],
+  };
+  const TONEN = ["show_header", "show_heatmap", "show_totals", "show_search", "show_chart", "show_battery"];
+  const STANDAARD = { default_view: "ride", heatmap_period: "30d", default_period: "month", default_chart: "speed", units: "metric",
+    bands: "std", default_distance_filter: 0, layout: "auto", panel_width: 320 };
+  const staat = { ...STANDAARD, taal: (navigator.language || "en").startsWith("nl") ? "nl" : "en", thema: "donker", breed: 1100,
+    ...Object.fromEntries(TONEN.map((k) => [k, true])) };
+  const $ = (id) => document.getElementById(id);
+
+  function config() {
+    const c = { type: "custom:ebike-rides-card", entity: "sensor.ebike_total_rides" };
+    for (const k of ["units", "default_view", "default_period", "default_chart", "layout"]) if (staat[k] !== STANDAARD[k]) c[k] = staat[k];
+    if (staat.default_view === "heatmap" && staat.heatmap_period !== STANDAARD.heatmap_period) c.heatmap_period = staat.heatmap_period;
+    if (staat.default_distance_filter) c.default_distance_filter = staat.default_distance_filter;
+    const b = BANDEN[staat.bands];
+    if (b[staat.units]) c.speed_bands = b[staat.units];
+    if (b.colors) c.speed_colors = b.colors;
+    for (const k of TONEN) if (!staat[k]) c[k] = false;
+    if (staat.layout !== "compact" && staat.panel_width !== STANDAARD.panel_width) c.panel_width = staat.panel_width;
+    return c;
+  }
+  const waarde = (v) => Array.isArray(v) ? `[${v.map((x) => typeof x === "string" ? `"${x}"` : x).join(", ")}]` : v;
+  const yaml = (c) => Object.entries(c).map(([k, v]) => `${k}: ${waarde(v)}`).join("\n");
+
+  // The dashboards report in once loaded; after that they get every change.
+  const dashboards = new Set();
+  window.dashboardKlaar = (w) => { dashboards.add(w); stuur(); };
+  function stuur() {
+    const s = { config: config(), thema: staat.thema, taal: staat.taal };
+    for (const w of dashboards) {
+      if (w.closed) { dashboards.delete(w); continue; }
+      const telefoon = w.frameElement && w.frameElement.id === "klein";
+      w.zet({ ...s, breed: telefoon || staat.breed >= 1100 ? null : staat.breed });
+    }
+  }
+
+  // Make the buttons.
+  for (const [groep, keuzes] of Object.entries(KEUZES)) for (const [w] of keuzes) {
+    const b = document.createElement("button");
+    b.addEventListener("click", () => { staat[groep] = w; teken(); });
+    $(groep).appendChild(b);
+  }
+  for (const k of TONEN) {
+    const b = document.createElement("button");
+    b.dataset.k = k;
+    b.addEventListener("click", () => { staat[k] = !staat[k]; teken(); });
+    $("tonen").appendChild(b);
+  }
+  for (const id of ["panel_width", "breed"]) {
+    $(id).value = staat[id];
+    // Panel: a new card when the slider is let go; the width follows right away.
+    $(id).addEventListener(id === "breed" ? "input" : "change", (e) => { staat[id] = Number(e.target.value); teken(); });
+    $(id).addEventListener("input", (e) => { if (id === "panel_width") $(id + "_w").textContent = e.target.value + " px"; });
+  }
+  document.querySelectorAll(".taal button").forEach((b) => b.addEventListener("click", () => { staat.taal = b.dataset.taal; teken(); }));
+  $("kopieer").addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("yaml").textContent);
+    $("kopieer").textContent = TEKST[staat.taal].gekopieerd;
+    setTimeout(() => { $("kopieer").textContent = TEKST[staat.taal].kopieer; }, 1500);
+  });
+
+  function teken() {
+    const t = TEKST[staat.taal];
+    document.documentElement.lang = staat.taal;
+    document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
+    document.querySelectorAll("[data-h]").forEach((el) => { el.innerHTML = t[el.dataset.h]; });
+    document.querySelectorAll(".taal button").forEach((b) => b.classList.toggle("aan", b.dataset.taal === staat.taal));
+    const eenheid = staat.units === "imperial" ? "mi" : "km";
+    for (const [groep, keuzes] of Object.entries(KEUZES)) $(groep).querySelectorAll("button").forEach((b, i) => {
+      const [w, sleutel] = keuzes[i];
+      b.textContent = sleutel ? t[sleutel] : `${w} ${eenheid}`;
+      if (groep === "bands") b.insertAdjacentHTML("afterbegin", `<span class="kleur" style="--k:${BANDEN[w].toon.join(",")}"></span>`);
+      b.classList.toggle("aan", staat[groep] === w);
+    });
+    $("tonen").querySelectorAll("button").forEach((b) => { b.textContent = (staat[b.dataset.k] ? "✓ " : "") + t[b.dataset.k]; b.classList.toggle("aan", staat[b.dataset.k]); });
+    $("rij_heatmap_period").classList.toggle("verborgen", staat.default_view !== "heatmap");
+    $("rij_panel_width").classList.toggle("verborgen", staat.layout === "compact");
+    $("panel_width_w").textContent = staat.panel_width + " px";
+    $("breed_w").textContent = staat.breed >= 1100 ? t.volle : staat.breed + " px";
+    $("yaml").textContent = yaml(config());
+    stuur();
+  }
+
+  // The browser window and the phone scale to their box (the phone is 375 px wide, like an iPhone).
+  const schaal = () => {
+    $("groot").style.transform = `scale(${$("scherm").clientWidth / 1100})`;
+    const glas = $("klein").parentElement, f = glas.clientWidth / 375;
+    Object.assign($("klein").style, { transform: `scale(${f})`, height: glas.clientHeight / f + "px" });
+  };
+  addEventListener("resize", schaal);
+  schaal();
+  teken();
+</script>
+</body>
+</html>

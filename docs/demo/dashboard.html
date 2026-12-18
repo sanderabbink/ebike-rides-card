@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<!--
+  One dashboard of the playground: the real card with sample rides and a pretend Home Assistant.
+  index.html shows it in a browser window and on a phone and sends the settings with zet().
+  The rides follow real cycle paths around Utrecht (ritten.json, made with tools/maak_ritten.py);
+  times, speeds, power and battery use are made up here. Nothing comes from a real bike.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eBike Rides Card – dashboard</title>
+<style>
+  :root { --primary-color:#03a9f4; --primary-text-color:#212121; --secondary-text-color:#727272; --divider-color:rgba(0,0,0,.12);
+          --card-background-color:#fff; --secondary-background-color:#e5e5e5; --ha-card-border-radius:12px; --pagina:#fafafa; --balk:#fff; }
+  body.donker { --primary-text-color:#e1e1e1; --secondary-text-color:#9b9b9b; --divider-color:rgba(225,225,225,.12);
+          --card-background-color:#1c1c1c; --secondary-background-color:#282828; --pagina:#111; --balk:#111; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: var(--pagina); color: var(--primary-text-color);
+         font-family: Roboto, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; }
+  /* A bare top bar like Home Assistant's. */
+  .kop { height: 56px; display: flex; align-items: center; gap: 22px; padding: 0 16px; background: var(--balk);
+         border-bottom: 1px solid var(--divider-color); font-size: 20px; }
+  .kop svg { width: 24px; height: 24px; color: var(--secondary-text-color); }
+  body.telefoon .kop { padding-top: 22px; height: 76px; }
+  #voorbeeld { width: var(--breed, 100%); max-width: 100%; margin: 0 auto; padding: 16px; transition: width .15s; }
+  body.telefoon #voorbeeld { padding: 8px; }
+</style>
+</head>
+<body>
+<div class="kop"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg><span id="titel">Fietsen</span></div>
+<div id="voorbeeld"></div>
+<script type="module">
+  // Minimal stand-in for Home Assistant's card element.
+  customElements.define("ha-card", class extends HTMLElement { connectedCallback() {
+    Object.assign(this.style, { display: "block", background: "var(--ha-card-background, var(--card-background-color))", borderRadius: "12px",
+      boxShadow: "var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,.2))", color: "var(--primary-text-color)" }); } });
+
+  const ROUTES = await (await fetch("ritten.json")).json();
+  // Version in the address, so the browser does not keep an old card after a release.
+  await import("./ebike-rides-card.js?v=__VERSIE__");
+
+  // Polyline (5 decimals) to [lat, lon].
+  function decode(s) {
+    let i = 0, lat = 0, lon = 0; const out = [];
+    while (i < s.length) {
+      for (let k = 0; k < 2; k++) {
+        let sh = 0, r = 0, b;
+        do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+        const d = r & 1 ? ~(r >> 1) : r >> 1;
+        if (k === 0) lat += d; else lon += d;
+      }
+      out.push([lat / 1e5, lon / 1e5]);
+    }
+    return out;
+  }
+  const afst = (a, b) => Math.hypot((a[0] - b[0]) * 110540, (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180));
+
+  // The same rides every time: a seeded random generator.
+  function ritten() {
+    let seed = 20261215; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const lijnen = ROUTES.map((r) => ({ ...r, pts: decode(r.lijn) }));
+    const pendel = lijnen.filter((r) => r.keer === 0), toer = lijnen.filter((r) => r.keer > 0);
+    const zwaar = toer.flatMap((r) => Array(r.keer).fill(r));
+    const heuvel = { "Heuvelrug": 95, "Rhenen": 160, "Lage Vuursche": 55, "Amersfoort en terug": 110, "Naar Amersfoort": 60, "Rondje Zeist": 35 };
+    const acts = [], tracks = {}, nu = new Date();
+    // Fourteen months back: commuting on weekdays, longer rides at the weekend, more in summer.
+    for (let dag = 0; dag < 425; dag++) {
+      const d = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() - dag);
+      const wd = d.getDay(), zomer = 0.55 + 0.45 * Math.cos((d.getMonth() - 6) / 6 * Math.PI);
+      const vandaag = [];
+      if (wd >= 1 && wd <= 5 && rnd() < 0.42 * (0.5 + zomer)) vandaag.push([pendel[rnd() < 0.7 ? 0 : 1], 7.5 + rnd() * 1.5]);
+      if ((wd === 0 || wd === 6) && rnd() < 0.55 * zomer) vandaag.push([zwaar[Math.floor(rnd() * zwaar.length)], 9.5 + rnd() * 5]);
+      else if (wd === 3 && rnd() < 0.25 * zomer) vandaag.push([zwaar[Math.floor(rnd() * zwaar.length)], 18.5 + rnd()]);
+      for (const [r, uur] of vandaag) {
+        const start = new Date(d); start.setHours(Math.floor(uur), Math.floor((uur % 1) * 60), Math.floor(rnd() * 60), 0);
+        if (start > nu) continue;
+        const id = "demo-" + acts.length, gem0 = 23 + rnd() * 4 - (r.keer === 0 ? 2 : 0);
+        // Speed per point: slower in town and at the ends, short stops at junctions.
+        const pts = [], n = r.pts.length; let dist = 0, tijd = 0, top = 0, wh = 0, stop = 0;
+        for (let k = 0; k < n; k++) {
+          if (k) dist += afst(r.pts[k - 1], r.pts[k]);
+          const rand = Math.min(1, k / 25, (n - 1 - k) / 25);
+          let v = gem0 * (0.72 + 0.28 * rand) + Math.sin(k / 23 + gem0) * 2.4 + (rnd() - 0.5) * 3;
+          if (stop > 0) { v = stop * 2.5; stop--; } else if (rnd() < 0.012) stop = 3;
+          v = Math.max(0, Math.min(v, 32));
+          const cad = v < 3 ? 0 : Math.round(58 + v * 0.95 + (rnd() - 0.5) * 8), w = v < 3 ? 0 : Math.round(70 + v * 5.2 + (rnd() - 0.5) * 50);
+          pts.push({ lat: r.pts[k][0], lon: r.pts[k][1], distance: Math.round(dist), speed: Math.round(v * 10) / 10, power: w, cadence: cad });
+          if (k && v > 1) tijd += afst(r.pts[k - 1], r.pts[k]) / (v / 3.6);
+          top = Math.max(top, v); wh += w * (k ? afst(r.pts[k - 1], r.pts[k]) / Math.max(v / 3.6, 2) : 0) / 3600 * 0.55;
+        }
+        tracks[id] = pts;
+        acts.push({ id, title: r.titel, startTime: start.toISOString(), endTime: new Date(+start + (tijd + 240 + rnd() * 600) * 1000).toISOString(),
+          distance: Math.round(dist), durationWithoutStops: Math.round(tijd),
+          speed: { average: dist / 1000 / (tijd / 3600), maximum: top },
+          elevation: { gain: Math.round((heuvel[r.titel] || 12) * (0.85 + rnd() * 0.3)) },
+          consumption: { consumed_wh: Math.round(wh), percentage: Math.round(wh / 750 * 1000) / 10 } });
+      }
+    }
+    return { acts, tracks };
+  }
+  const DATA = ritten();
+
+  const $ = (id) => document.getElementById(id);
+  document.body.classList.toggle("telefoon", new URLSearchParams(location.search).has("telefoon"));
+  let kaart, vorige = "";
+
+  // Settings from index.html: the card config plus theme, language and width.
+  function zet(s) {
+    document.body.classList.toggle("donker", s.thema === "donker");
+    document.documentElement.lang = s.taal;
+    $("titel").textContent = s.taal === "nl" ? "Fietsen" : "Cycling";
+    $("voorbeeld").style.setProperty("--breed", s.breed ? s.breed + "px" : "100%");
+    const sleutel = JSON.stringify([s.config, s.thema, s.taal]);
+    if (sleutel === vorige) { if (kaart) dispatchEvent(new Event("resize")); return; }
+    vorige = sleutel;
+    // Build the card again (a new config is a new card in Home Assistant too).
+    if (kaart) kaart.remove();
+    kaart = document.createElement("ebike-rides-card");
+    const { type, ...rest } = s.config;
+    // No Home Assistant map here: go straight to OpenFreeMap instead of trying /api/map_tiles first.
+    kaart.setConfig({ map_style: "openfreemap", ...rest });
+    $("voorbeeld").appendChild(kaart);
+    kaart.hass = {
+      states: { "sensor.ebike_total_rides": { state: String(DATA.acts.length) } },
+      config: { latitude: 52.0907, longitude: 5.1214, country: "NL" },
+      themes: { darkMode: s.thema === "donker" },
+      locale: { language: s.taal }, language: s.taal,
+      // Pretend integration: the two commands of ha-bosch-ebike the card uses.
+      callWS: async (m) => {
+        await new Promise((r) => setTimeout(r, 120));
+        if (m.type === "bosch_ebike/list_activities") return { activities: DATA.acts };
+        if (m.type === "bosch_ebike/get_track") return { track: DATA.tracks[m.activity_id] || [] };
+        throw { code: "unknown_command", message: "Unknown command." };
+      },
+    };
+  }
+  window.zet = zet;
+  // Tell index.html this dashboard is ready; opened on its own it shows the default card.
+  if (parent !== window && parent.dashboardKlaar) parent.dashboardKlaar(window);
+  else zet({ config: { type: "custom:ebike-rides-card", entity: "sensor.ebike_total_rides" }, thema: "donker",
+    taal: (navigator.language || "en").startsWith("nl") ? "nl" : "en" });
+</script>
+</body>
+</html>
