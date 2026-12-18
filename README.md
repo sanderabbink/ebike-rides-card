@@ -1,12 +1,15 @@
-# eBike Rides Card
-
-A Home Assistant dashboard card for your Bosch eBike rides: a map with your route coloured by speed, a heatmap of everywhere you have ridden, a searchable ride list, weekly/monthly/yearly totals and personal records.
+# eBike Rides Card for Home Assistant
 
 ![eBike Rides Card: a Home Assistant dashboard with a ride on the map coloured by speed, the ride list and monthly totals, and the same card on a phone with the heatmap of all rides](https://raw.githubusercontent.com/sanderabbink/ebike-rides-card/main/docs/hero.jpg)
 
+[![Add to Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=sanderabbink&repository=ebike-rides-card&category=plugin)
+[![Latest version](https://img.shields.io/github/v/release/sanderabbink/ebike-rides-card?label=version)](https://github.com/sanderabbink/ebike-rides-card/releases)
 [![Try it](https://img.shields.io/badge/try-the%20playground-4fbf8a?logo=homeassistant&logoColor=white)](https://sanderabbink.github.io/ebike-rides-card/)
+[![Requires ha-bosch-ebike](https://img.shields.io/badge/requires-ha--bosch--ebike-5b8def)](https://github.com/Xunil99/ha-bosch-ebike)
 
 🧪 **Try it without installing:** the [playground](https://sanderabbink.github.io/ebike-rides-card/) runs the real card with over a year of sample rides, in a browser window and on a phone. Change the options, click a ride, open the heatmap or search a place, and copy the YAML.
+
+**Every ride on the map.** A dashboard card for your Bosch eBike rides: each route coloured by speed, a heatmap of everywhere you have ridden, a ride list you can search by place, your weekly, monthly and yearly totals and your personal records. On a wide screen the map and the side panel sit next to each other; on a phone the sections move into tabs under the map.
 
 > **Requires the [Bosch eBike integration (ha-bosch-ebike)](https://github.com/Xunil99/ha-bosch-ebike).** The card reads all rides and routes from that integration's websocket API (`bosch_ebike/list_activities` and `bosch_ebike/get_track`). Without it the card has nothing to show.
 
@@ -28,7 +31,7 @@ Routes for the heatmap and search are fetched once per ride and stored in your b
 
 ### Marketplace (Home Assistant 2026.11 and later)
 
-1. Go to **Settings → Marketplace**.
+1. Go to **Settings → Marketplace**, or use the *Add to Home Assistant* button above.
 2. Search for **eBike Rides Card** and install it.
    (Not listed yet? Choose **Add from link** and enter `https://github.com/sanderabbink/ebike-rides-card`.)
 3. Reload your browser.
