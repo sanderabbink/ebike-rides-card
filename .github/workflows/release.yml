@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Versie in de card zetten
         run: sed -i "s/^const VERSION = '.*';/const VERSION = '${GITHUB_REF_NAME#v}';/" ebike-rides-card.js
-      - name: Card aan de release toevoegen
+      - name: Card en MapLibre aan de release toevoegen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" ebike-rides-card.js --clobber
+        run: gh release upload "$GITHUB_REF_NAME" ebike-rides-card.js maplibre-gl.js maplibre-gl.css maplibre-gl.LICENSE.txt --clobber

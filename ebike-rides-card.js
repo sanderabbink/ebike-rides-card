@@ -2,7 +2,11 @@
  * eBike Rides Card – kaart, warmtekaart, rittenlijst en totalen voor de Bosch eBike-integratie
  * (https://github.com/Xunil99/ha-bosch-ebike).
  */
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
+
+// MapLibre wordt met de kaart meegeleverd en staat in dezelfde map.
+const MAPLIBRE_VERSIE = '4.7.1';
+const maplibreUrl = naam => new URL(`${naam}?v=${MAPLIBRE_VERSIE}`, import.meta.url).href;
 
 // Gedeeld tussen alle kaarten op de pagina: opgehaalde routes en zoekresultaten.
 const GEDEELD = window.__ebikeRidesCache || (window.__ebikeRidesCache = {tracks: {}, sporen: new Map(), geo: {}});
@@ -120,7 +124,7 @@ function maakKaart(card) {
   F.band = () => {
     if (bandVan === card._config && bandL) return bandL;
     const g = cfg().speed_bands != null ? lijstNum(cfg().speed_bands) : imp() ? [9, 14, 17] : [15, 22, 27];
-    const k = cfg().speed_colors != null ? lijstStr(cfg().speed_colors) : [];
+    const k = cfg().speed_colors != null ? lijstStr(cfg().speed_colors).map(x => (/^[#\w().%-]+$/.test(x) ? x : '')) : [];
     const f = x => nl(x, Number.isInteger(x) ? 0 : 1);
     bandL = g.map((x, i) => [x, k[i] || KLEUREN[i % KLEUREN.length], i ? f(g[i - 1]) + '–' + f(x) : '< ' + f(x)]);
     bandL.push([Infinity, k[g.length] || KLEUREN[Math.min(g.length, KLEUREN.length - 1)], '> ' + f(g.length ? g[g.length - 1] : 0)]);
@@ -402,8 +406,7 @@ function maakKaart(card) {
   F.maak = async mob => {
     if (F.mapBezig) return; F.mapBezig = true;
     try {
-      const V = 'https://unpkg.com/maplibre-gl@4.7.1/dist/';
-      if (!window.maplibregl) { if (!window.__hsMapLibre) window.__hsMapLibre = new Promise((ok, nee) => { const sc = document.createElement('script'); sc.src = V + 'maplibre-gl.js'; sc.onload = ok; sc.onerror = nee; document.head.appendChild(sc); }); await window.__hsMapLibre; }
+      if (!window.maplibregl) { if (!window.__hsMapLibre) window.__hsMapLibre = new Promise((ok, nee) => { const sc = document.createElement('script'); sc.src = maplibreUrl('maplibre-gl.js'); sc.onload = ok; sc.onerror = nee; document.head.appendChild(sc); }); await window.__hsMapLibre; }
       const ML = window.maplibregl, el = document.createElement('div');
       el.style.cssText = 'position:absolute;inset:0';
       F.mapEl = el; F.mapMob = mob;
@@ -445,7 +448,7 @@ function maakKaart(card) {
   F.plaats = () => {
     const ph = F.el && F.el.querySelector('#fkmap'); if (!ph) return;
     const root = ph.getRootNode();
-    if (!root.querySelector('link[data-maplibre]')) { const ln = document.createElement('link'); ln.rel = 'stylesheet'; ln.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'; ln.setAttribute('data-maplibre', ''); (root.head || root).appendChild(ln); }
+    if (!root.querySelector('link[data-maplibre]')) { const ln = document.createElement('link'); ln.rel = 'stylesheet'; ln.href = maplibreUrl('maplibre-gl.css'); ln.setAttribute('data-maplibre', ''); (root.head || root).appendChild(ln); }
     const mob = F.mob();
     if (F.map && F.mapMob !== mob) { try { F.map.remove(); } catch (e) {} F.map = null; F.mapEl = null; F.mapKlaar = false; F.getekend = null; F.heatGetekend = null; }
     if (!F.map) { F.maak(mob); return; }

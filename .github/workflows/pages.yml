@@ -6,6 +6,7 @@ on:
     paths:
       - docs/demo/**
       - ebike-rides-card.js
+      - maplibre-gl.*
       - .github/workflows/pages.yml
   release:
     types: [published]
@@ -30,7 +31,7 @@ jobs:
         run: |
           mkdir -p _site
           cp docs/demo/*.html docs/demo/*.json docs/demo/*.svg _site/
-          cp ebike-rides-card.js _site/
+          cp ebike-rides-card.js maplibre-gl.* _site/
           V=$(grep -oE "VERSION = '[^']+'" ebike-rides-card.js | cut -d"'" -f2)
           sed -i "s/__VERSIE__/$V-${GITHUB_SHA::7}/" _site/dashboard.html
       - uses: actions/configure-pages@v6

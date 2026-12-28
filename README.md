@@ -45,8 +45,8 @@ Routes for the heatmap and search are fetched once per ride and stored in your b
 
 ### Manual
 
-1. Download `ebike-rides-card.js` from the [latest release](https://github.com/sanderabbink/ebike-rides-card/releases/latest).
-2. Copy it to `config/www/ebike-rides-card.js`.
+1. Download `ebike-rides-card.js`, `maplibre-gl.js` and `maplibre-gl.css` from the [latest release](https://github.com/sanderabbink/ebike-rides-card/releases/latest).
+2. Copy all three files to `config/www/`. They have to be in the same folder.
 3. Add a resource under **Settings → Dashboards → ⋮ → Resources**: URL `/local/ebike-rides-card.js`, type **JavaScript module**.
 
 ## Configuration
@@ -130,7 +130,7 @@ The card spans the full width in a sections view. Use the CSS variable `--ebike-
 ## Maps and privacy
 
 - **Map tiles**: the card first uses Home Assistant's own dark map (`/api/map_tiles`, Home Assistant 2026.12 and later). If that is not available it falls back to [OpenFreeMap](https://openfreemap.org) (dark style, no key needed), and switches back to the Home Assistant map as soon as it becomes available.
-- **Map library**: [MapLibre GL JS](https://maplibre.org) 4.7.1 is loaded from unpkg.com.
+- **Map library**: [MapLibre GL JS](https://maplibre.org) 4.7.1 (BSD-3-Clause) comes with the card and is loaded from your own Home Assistant.
 - **Place search** uses [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org); only the text you search for is sent.
 - Your rides and routes never leave your Home Assistant and browser.
 
