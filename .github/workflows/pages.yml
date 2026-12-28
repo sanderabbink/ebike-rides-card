@@ -8,8 +8,6 @@ on:
       - ebike-rides-card.js
       - maplibre-gl.*
       - .github/workflows/pages.yml
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
