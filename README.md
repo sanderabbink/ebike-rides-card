@@ -131,7 +131,7 @@ The card spans the full width in a sections view. Use the CSS variable `--ebike-
 
 - **Map tiles**: the card first uses Home Assistant's own dark map (`/api/map_tiles`, Home Assistant 2026.12 and later). If that is not available it falls back to [OpenFreeMap](https://openfreemap.org) (dark style, no key needed), and switches back to the Home Assistant map as soon as it becomes available.
 - **Map library**: [MapLibre GL JS](https://maplibre.org) 4.7.1 (BSD-3-Clause) comes with the card and is loaded from your own Home Assistant.
-- **Place search** uses [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org); only the text you search for is sent.
+- **Place search** uses [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org). The text you search for is sent, together with the country codes (`search_countries`, or the country set in Home Assistant) and the display language. As with any web request, Nominatim also sees your IP address.
 - Your rides and routes never leave your Home Assistant and browser.
 
 ## Development
